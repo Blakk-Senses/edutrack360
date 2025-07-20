@@ -11,7 +11,10 @@ from django.http import HttpResponse, JsonResponse
 from django.shortcuts import render, redirect, get_object_or_404
 from django.db.models import Count, F, Q, Max
 from django.utils import timezone
+from django.utils.timezone import now
+from datetime import time
 from django.utils.text import slugify
+from django.utils.timezone import localtime
 from django.core.files.storage import default_storage
 from django.core.validators import validate_email
 from django.core.validators import RegexValidator
@@ -44,7 +47,7 @@ from channels.layers import get_channel_layer
 # --- Internal Imports ---
 from core.models import (
     Department, Subject, Result, Teacher, ClassTeacher, SubjectTeacher,
-    ClassGroup, StudentMark, Notification
+    ClassGroup, StudentMark, Notification, TeacherAttendance
 )
 from core.forms import TeacherRegistrationForm
 
@@ -470,9 +473,6 @@ def manual_upload(request):
         circuit=request.user.circuit,
     )
 
-    # Create linked Teacher object
-    Teacher.objects.create(user=user, school=request.user.school)
-
     return JsonResponse({"success": True, "message": "Teacher registered successfully!"})
 
 
@@ -580,9 +580,6 @@ def process_bulk_teachers(df, user):
         )
         new_user.set_password(password1)
         new_user.save()  # ✅ Save User First
-
-        # ✅ Now, create and save Teacher instance
-        Teacher.objects.create(user=new_user, school=user.school)  # ✅ Ensure 'user' is saved before linking
 
         teachers_created += 1
 
@@ -1225,3 +1222,191 @@ def mark_notification_as_read(request, notification_id):
         return JsonResponse({"error": "Notification not found"}, status=404)
 
 
+#---------------- TEACHER ATTENDANCE ----------------------
+@login_required
+@require_POST
+def clock_in(request):
+    user = request.user
+
+    if user.role not in ['teacher', 'headteacher']:
+        return JsonResponse({'error': 'You are not authorized to clock in.'}, status=403)
+
+    profile = getattr(user, 'teacher_profile', None) or getattr(user, 'headteacher_profile', None)
+    if not profile:
+        return JsonResponse({'error': 'Profile not found.'}, status=403)
+
+    academic_year = request.POST.get('academic_year')
+    term = request.POST.get('term')
+
+    if not academic_year or not term:
+        return JsonResponse({'error': 'Academic year and term are required.'}, status=400)
+
+    today = timezone.localdate()
+    now = localtime()
+
+    # ✅ Weekday restriction
+    if today.weekday() >= 5:  # 5=Saturday, 6=Sunday
+        return JsonResponse({'error': 'Clock-in is only allowed on weekdays.'}, status=400)
+
+    # ✅ Time restriction (6:00 AM to 3:00 PM)
+    if not (time(6, 0) <= now.time() < time(15, 0)):
+        return JsonResponse({'error': 'Clock-in allowed only between 6:00AM and 3:00PM.'}, status=400)
+
+    attendance, created = TeacherAttendance.objects.get_or_create(
+        teacher=profile,
+        date=today,
+        academic_year=academic_year,
+        term=term,
+        defaults={'check_in_time': now}
+    )
+
+    if not created and attendance.check_in_time:
+        return JsonResponse({'message': 'You have already clocked in today.'})
+
+    if not attendance.check_in_time:
+        attendance.check_in_time = now
+        attendance.save()
+
+    # ✅ Notify Headteacher only if it's a teacher clocking in
+    if user.role == 'teacher' and profile.school and profile.school.headteacher:
+        Notification.objects.create(
+            sender=user,
+            recipient=profile.school.headteacher,
+            message=f"{user.get_full_name()} clocked in at {now.strftime('%I:%M %p')} and awaits confirmation."
+        )
+
+    return JsonResponse({
+        'message': 'Clock-in recorded. Awaiting headteacher confirmation.',
+        'time': now.strftime('%I:%M %p')
+    })
+
+
+@login_required
+@require_POST
+def clock_out(request):
+    user = request.user
+
+    profile = getattr(user, 'teacher_profile', None) or getattr(user, 'headteacher_profile', None)
+    if not profile:
+        return JsonResponse({'error': 'You are not authorized to clock out.'}, status=403)
+
+    academic_year = request.POST.get('academic_year')
+    term = request.POST.get('term')
+
+    if not academic_year or not term:
+        return JsonResponse({'error': 'Academic year and term are required.'}, status=400)
+
+    today = timezone.now().date()
+
+    try:
+        attendance = TeacherAttendance.objects.get(
+            teacher=profile,
+            date=today,
+            academic_year=academic_year,
+            term=term
+        )
+    except TeacherAttendance.DoesNotExist:
+        return JsonResponse({'error': 'No clock-in record found for today.'}, status=404)
+
+    if attendance.check_out_time:
+        return JsonResponse({'message': 'You have already clocked out today.'})
+
+    now = timezone.now()
+    attendance.check_out_time = now
+    attendance.save()
+
+    return JsonResponse({'message': 'Clock-out successful.', 'time': localtime(now).strftime('%H:%M')})
+
+
+@login_required
+def get_today_clock_status(request):
+    user = request.user
+
+    if user.role not in ['teacher', 'headteacher']:
+        return JsonResponse({'error': 'Unauthorized'}, status=403)
+
+    profile = getattr(user, 'teacher_profile', None) or getattr(user, 'headteacher_profile', None)
+    if not profile:
+        return JsonResponse({'error': 'Profile not found'}, status=403)
+
+    today = timezone.localdate()
+
+    try:
+        attendance = TeacherAttendance.objects.get(teacher=profile, date=today)
+        return JsonResponse({
+            'clock_in': attendance.check_in_time.strftime('%H:%M') if attendance.check_in_time else None,
+            'clock_out': attendance.check_out_time.strftime('%H:%M') if attendance.check_out_time else None,
+        })
+    except TeacherAttendance.DoesNotExist:
+        return JsonResponse({'clock_in': None, 'clock_out': None})
+    
+
+
+@require_POST
+@login_required
+def confirm_clock_in(request):
+    user = request.user
+
+    if user.role != 'headteacher':
+        return JsonResponse({'error': 'Only headteachers can confirm clock-ins.'}, status=403)
+
+    attendance_id = request.POST.get("attendance_id")
+    try:
+        attendance = TeacherAttendance.objects.get(id=attendance_id)
+
+        if attendance.confirmed_by_headteacher:
+            return JsonResponse({'message': 'Already confirmed.'})
+
+        attendance.confirmed_by_headteacher = user
+        attendance.confirmation_time = now()
+        attendance.save()
+
+        return JsonResponse({"success": True, "confirmed_at": attendance.confirmation_time.strftime('%I:%M %p')})
+    except TeacherAttendance.DoesNotExist:
+        return JsonResponse({"error": "Attendance record not found."}, status=404)
+
+
+
+@login_required
+def teacher_attendance_summary(request):
+    user = request.user
+    if not hasattr(user, 'school'):
+        return redirect("homepage")
+    
+    school = user.school
+
+    # Get selected academic year and term
+    filter_options = json.loads(get_available_terms(request).content)
+    available_years = [year["name"] for year in filter_options.get("academic_years", [])]
+    available_terms = [term["name"] for term in filter_options.get("terms", [])]
+
+    academic_year = request.GET.get("academic_year")
+    selected_year = academic_year if academic_year in available_years else filter_options.get("selected_academic_year")
+
+    term = request.GET.get("term")
+    selected_term = term if term in available_terms else filter_options.get("selected_term", "Term 1")
+
+    attendance_counts = (
+        TeacherAttendance.objects.filter(
+            teacher__school=school,
+            academic_year=selected_year,
+            term=selected_term
+        )
+        .values("teacher__user__first_name", "teacher__user__last_name")
+        .annotate(
+            present_days=Count("id", filter=Q(was_present=True)),
+            late_days=Count("id", filter=Q(is_late=True)),
+            absent_days=Count("id", filter=Q(was_present=False))
+        )
+        .order_by("teacher__user__first_name")
+    )
+
+    context = {
+        "attendance_counts": attendance_counts,
+        "academic_years": available_years,
+        "terms": available_terms,
+        "selected_year": selected_year,
+        "selected_term": selected_term,
+    }
+
+    return render(request, "school/attendance_summary.html", context)

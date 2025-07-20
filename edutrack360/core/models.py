@@ -3,11 +3,9 @@ from django.core.validators import MinLengthValidator, RegexValidator
 from django.core.exceptions import ValidationError
 from django.utils.translation import gettext_lazy as _
 from django.db import models
-from .managers import UserManager  # Assuming you have a custom user manager.
 from django.conf import settings
 from django.utils import timezone
-
-
+from datetime import time
 
 from django.contrib.auth.models import AbstractBaseUser, PermissionsMixin
 from django.db import models
@@ -40,9 +38,7 @@ class User(AbstractBaseUser, PermissionsMixin):
         blank=True,
         related_name='staff_members'
     )
-
     staff_id = models.CharField(max_length=20, unique=True, db_index=True)  # Now CharField to allow '00000000'
-
     license_number = models.CharField(
         max_length=50,
         unique=True,
@@ -50,12 +46,10 @@ class User(AbstractBaseUser, PermissionsMixin):
         blank=True,
         validators=[MinLengthValidator(5)]
     )
-
     email = models.EmailField(unique=True)
     first_name = models.CharField(max_length=50, null=True, blank=True)
     middle_name = models.CharField(max_length=50, null=True, blank=True)
     last_name = models.CharField(max_length=50, null=True, blank=True)
-
     district = models.ForeignKey(
         'core.District',
         on_delete=models.SET_NULL,
@@ -63,7 +57,6 @@ class User(AbstractBaseUser, PermissionsMixin):
         blank=True,
         related_name='users'
     )
-
     circuit = models.ForeignKey(
         'core.Circuit',
         on_delete=models.SET_NULL,
@@ -71,14 +64,12 @@ class User(AbstractBaseUser, PermissionsMixin):
         blank=True,
         related_name='users'
     )
-
     phone_number = models.CharField(
         max_length=15,
         blank=True,
         null=True,
         validators=[RegexValidator(r'^\+?1?\d{9,15}$', _('Enter a valid phone number.'))],
     )
-
     last_login = models.DateTimeField(blank=True, null=True, verbose_name='last login')
     is_staff = models.BooleanField(default=False, verbose_name='staff status')
     is_active = models.BooleanField(default=True, verbose_name='active')
@@ -135,11 +126,6 @@ class User(AbstractBaseUser, PermissionsMixin):
 
 def __str__(self):
     return f"{self.first_name or ''} {self.last_name or ''} ({self.staff_id})"
-
-
-
-    def __str__(self):
-        return f"{self.first_name or ''} {self.last_name or ''} ({self.staff_id})"
 
 
 class Region(models.Model):
@@ -258,7 +244,7 @@ class Student(models.Model):
     district = models.ForeignKey(District, on_delete=models.SET_NULL, null=True, blank=True, related_name='students')
 
     def __str__(self):
-        return f"{self.first_name} {self.last_name} - {self.school.name}"
+        return f"{self.first_name} {self.last_name}"
 
     @property
     def department(self):
@@ -271,7 +257,7 @@ class Teacher(models.Model):
         on_delete=models.CASCADE,
         blank=False, 
         null=False, 
-        limit_choices_to={'role': 'teacher'},
+        limit_choices_to={'role__in': ['teacher', 'headteacher']},
         related_name='teacher_profile'
     )
     school = models.ForeignKey(
@@ -329,9 +315,9 @@ class Teacher(models.Model):
         self.assigned_classes.remove(class_obj)
 
     def clean(self):
-        if self.user.role != "teacher":
-            raise ValidationError("Only users with the 'teacher' role can be assigned to the Teacher model.")
-    
+        if self.user.role not in ["teacher", "headteacher"]:
+            raise ValidationError("Only users with 'teacher' or 'headteacher' roles can be assigned to the Teacher model.")
+
     def __str__(self):
         return f"{self.user.first_name} {self.user.last_name}"
 
@@ -789,3 +775,67 @@ class StudentMark(models.Model):
     @property
     def district(self):
         return self.student.district
+    
+TERM_CHOICES = [
+    ('Term 1', 'Term 1'),
+    ('Term 2', 'Term 2'),
+    ('Term 3', 'Term 3'),
+]
+
+ACADEMIC_YEAR_CHOICES = [
+    (f"{year}/{year+1}", f"{year}/{year+1}") for year in range(2000, 2100)
+]
+
+from django.contrib.auth import get_user_model
+
+User = get_user_model()
+
+class TeacherAttendance(models.Model):
+    teacher = models.ForeignKey(
+        Teacher,
+        on_delete=models.CASCADE,
+        related_name='attendance_records'
+    )
+    date = models.DateField(default=timezone.now)
+    check_in_time = models.DateTimeField(null=True, blank=True)
+    check_out_time = models.DateTimeField(null=True, blank=True)
+    was_present = models.BooleanField(default=False)
+    is_late = models.BooleanField(default=False)
+
+    academic_year = models.CharField(max_length=9, choices=ACADEMIC_YEAR_CHOICES)
+    term = models.CharField(max_length=20, choices=TERM_CHOICES)
+
+    # ✅ Confirmation logic
+    confirmed_by_headteacher = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        limit_choices_to={'role': 'headteacher'},
+        related_name='confirmed_attendance'
+    )
+    confirmation_time = models.DateTimeField(null=True, blank=True)
+
+    EXPECTED_ARRIVAL_TIME = time(8, 0)
+
+    class Meta:
+        unique_together = ('teacher', 'date', 'academic_year', 'term')
+        ordering = ['-date']
+
+    def save(self, *args, **kwargs):
+        if self.check_in_time:
+            self.was_present = True
+            self.is_late = self.check_in_time.time() > self.EXPECTED_ARRIVAL_TIME
+        else:
+            self.was_present = False
+            self.is_late = False
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        if self.was_present:
+            return f"{self.teacher} - {self.date} - {'Late' if self.is_late else 'On Time'}"
+        else:
+            return f"{self.teacher} - {self.date} - Absent"
+
+
+

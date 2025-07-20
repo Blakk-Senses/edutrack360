@@ -5,7 +5,7 @@ from .models import (
     Notification, Teacher, Result, 
     PerformanceSummary, Reminder, ClassGroup, 
     Subject, Department, ClassTeacher, SubjectTeacher, StudentMark,
-    Student,
+    Student, TeacherAttendance, 
 )
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 from django.utils.translation import gettext_lazy as _
@@ -289,5 +289,48 @@ class StudentAdmin(admin.ModelAdmin):
     def get_queryset(self, request):
         queryset = super().get_queryset(request)
         return queryset.select_related('school', 'class_group', 'circuit', 'district')
+
+
+@admin.register(TeacherAttendance)
+class TeacherAttendanceAdmin(admin.ModelAdmin):
+    list_display = (
+        'get_teacher_name',
+        'school',
+        'date',
+        'check_in_time',
+        'get_status',
+        'term',
+        'academic_year',
+    )
+    list_filter = (
+        'term',
+        'academic_year',
+        'was_present',
+        'is_late',
+        'teacher__school',
+        'teacher',
+        'date',
+    )
+    search_fields = (
+        'teacher__user__first_name',
+        'teacher__user__last_name',
+        'teacher__user__username',
+    )
+    ordering = ('-date',)
+    date_hierarchy = 'date'
+
+    @admin.display(ordering='teacher__user__first_name', description='Teacher')
+    def get_teacher_name(self, obj):
+        return f"{obj.teacher.user.first_name} {obj.teacher.user.last_name}"
+
+    @admin.display(description='School')
+    def school(self, obj):
+        return obj.teacher.school.name if obj.teacher.school else "-"
+
+    @admin.display(description='Status')
+    def get_status(self, obj):
+        if obj.was_present:
+            return "Late" if obj.is_late else "On Time"
+        return "Absent"
 
 

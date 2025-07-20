@@ -5,17 +5,20 @@ from django.contrib.auth import get_user_model
 from django.http import JsonResponse, HttpResponseForbidden
 from core.models import (
     ResultUploadDeadline, School, StudentMark, 
-    Result, SubjectTeacher, ClassTeacher,
+    Result, SubjectTeacher, ClassTeacher, TeacherAttendance, Teacher
 )
 from django.contrib import messages
-from datetime import timedelta
+from datetime import timedelta, date
 from django.utils import timezone
+from django.utils.timezone import localtime
 import json
+from django.db.models import Q
 from decimal import Decimal
 from django.db.models import Avg
 from django.urls import reverse_lazy
 from collections import defaultdict
 from statistics import mean
+from pytz import timezone as pytz_timezone
 
 
 User = get_user_model()
@@ -49,12 +52,12 @@ def cis_registration(request):
         # Check if the passwords match
         if password1 != password2:
             messages.error(request, "Passwords do not match.")
-            return redirect('cis_registration')
+            return redirect('dashboards:cis_registration')
 
         # Check if a CIS user is already assigned to the district
         if User.objects.filter(role='cis', district=district).exists():
             messages.error(request, "A CIS user is already assigned to this district.")
-            return redirect('cis_registration')
+            return redirect('dashboards:cis_registration')
         
         # Create the new CIS user
         user = User.objects.create_user(
@@ -414,138 +417,134 @@ def siso_dashboard(request):
     })
 
 
-#--------------- HEADTEACHER DASHBOARD -----------------
+#--------------- HEADTEACHER DASHBOARD ----------------r
+
+from datetime import timedelta
+from django.utils.timezone import localtime, localdate
+from pytz import timezone as pytz_timezone
 
 @login_required
 def headteacher_dashboard(request):
-    # Get the currently logged-in user
     user = request.user
 
-    # Ensure the user is attached to a school
     if not hasattr(user, 'school'):
         return redirect("homepage")
 
     school = user.school
 
-    # Fetch available academic years and terms using a shared helper
+    # 1. Filters
     filter_options = json.loads(get_available_terms(request).content)
     available_years = [year["name"] for year in filter_options.get("academic_years", [])]
     available_terms = [term["name"] for term in filter_options.get("terms", [])]
 
-    # Extract selected academic year and term from query params or use defaults
     academic_year = request.GET.get("academic_year")
     selected_year = academic_year if academic_year in available_years else filter_options.get("selected_academic_year")
 
     term = request.GET.get("term")
     selected_term = term if term in available_terms else filter_options.get("selected_term", "Term 1")
 
-    # If no valid academic year or term is available, return an error
     if not selected_year or not selected_term:
         error_msg = "No academic data available."
         if request.headers.get("x-requested-with") == "XMLHttpRequest":
             return JsonResponse({"error": error_msg})
         return render(request, "dashboards/headteacher_dashboard.html", {
             "error": error_msg,
-            "available_years": available_years,
-            "available_terms": available_terms,
+            "academic_years": available_years,
+            "terms": available_terms,
         })
 
-    # Query marks for students in the selected school, year, and term
+    # 2. Performance Metrics
     marks_qs = StudentMark.objects.select_related('student', 'subject', 'class_group') \
-                                    .filter(student__school=school, academic_year=selected_year, term=selected_term)
+        .filter(student__school=school, academic_year=selected_year, term=selected_term)
 
-    # Count distinct students with marks
     total_students_assessed = marks_qs.values("student").distinct().count()
-
-    # Calculate average school-wide mark
     total_school_average = marks_qs.aggregate(avg=Avg("mark"))["avg"] or 0
-
-    # Count total teachers in the school
     total_teachers = school.teachers.count()
 
-    # Get top 2 best-performing subjects based on average mark
     best_performing_subjects = list(
         marks_qs.values("subject__name")
         .annotate(avg_mark=Avg("mark"))
         .order_by("-avg_mark")[:2]
     )
 
-    # Get bottom 2 subjects by average mark
     weakest_performing_subjects = list(
         marks_qs.values("subject__name")
         .annotate(avg_mark=Avg("mark"))
         .order_by("avg_mark")[:2]
     )
 
-    # Top 3 classes with highest average mark
     best_performing_classes = list(
         marks_qs.values("class_group__name")
         .annotate(avg_mark=Avg("mark"))
         .order_by("-avg_mark")[:3]
     )
 
-    # Prepare performance trends per class
     class_performance_trends = (
         marks_qs.values("class_group__name")
         .annotate(avg_mark=Avg("mark"))
         .order_by("class_group__name")
     )
 
-    # Convert class trend data to JSON-friendly format
     trend_data = [
         {"class_name": entry["class_group__name"], "score": float(entry["avg_mark"])}
         for entry in class_performance_trends
     ]
 
-    # Get recent result uploads by teachers for notification display
+    # 3. Recent uploads
     upload_entries = (
         Result.objects
-        .filter(
-            school=school,
-            academic_year=selected_year,
-            term=selected_term
-        )
-        .values(
-            "teacher__first_name",
-            "teacher__last_name",
-            "subject__name",
-            "class_group__name",
-            "term",
-            "academic_year"
-        )
+        .filter(school=school, academic_year=selected_year, term=selected_term)
+        .values("teacher__first_name", "teacher__last_name", "subject__name", "class_group__name", "term", "academic_year")
         .distinct()
         .order_by("-academic_year", "-term")[:10]
     )
 
-    # Format upload entries into human-readable notification strings
     notifications = [
         f"{entry['teacher__first_name']} {entry['teacher__last_name']} uploaded {entry['subject__name']} for {entry['class_group__name']} ({entry['term']} {entry['academic_year']})"
         for entry in upload_entries
         if entry["teacher__first_name"] and entry["teacher__last_name"]
     ]
 
-    # Get deadline for result uploads for the school's district
+    # 4. Deadline
     deadline_obj = ResultUploadDeadline.objects.filter(district=school.district).first()
-
-    # If deadline exists, prepare a status message and color code based on urgency
+    deadline_status = None
     if deadline_obj:
         deadline_date = deadline_obj.deadline_date
         time_remaining = deadline_date - timezone.now().date()
-
-        if time_remaining <= timedelta(days=14):
-            notification_color = "danger"  # Red: urgent deadline
-        else:
-            notification_color = "info"  # Blue: not urgent
-
+        notification_color = "danger" if time_remaining <= timedelta(days=14) else "info"
         deadline_status = {
             "status": notification_color,
             "message": f"Result upload deadline is {time_remaining.days} days away.",
             "deadline_date": deadline_date,
         }
-    else:
-        deadline_status = None
 
-    # If the request is AJAX, return a JSON response
+    # 5. Attendance summary (Ghana time, formatted)
+    ghana_tz = pytz_timezone("Africa/Accra")
+    today = localdate()
+
+    teachers = Teacher.objects.filter(school=school, user__role__in=["teacher", "headteacher"])
+    attendance_qs = TeacherAttendance.objects.select_related("teacher__user").filter(
+        teacher__in=teachers,
+        academic_year=selected_year,
+        term=selected_term,
+        date=today
+    )
+
+    formatted_attendance = []
+    for record in attendance_qs:
+        formatted_attendance.append({
+            "teacher__user__first_name": record.teacher.user.first_name,
+            "teacher__user__last_name": record.teacher.user.last_name,
+            "check_in_time": record.check_in_time,
+            "check_out_time": record.check_out_time,
+            "was_present": record.was_present,
+            "is_late": record.is_late,
+            "id": record.id,
+            "confirmed_by_headteacher": bool(record.confirmed_by_headteacher),
+            "confirmation_time": record.confirmation_time,
+        })
+
+    # 6. AJAX support
     if request.headers.get("x-requested-with") == "XMLHttpRequest":
         return JsonResponse({
             "total_students_assessed": total_students_assessed,
@@ -563,10 +562,11 @@ def headteacher_dashboard(request):
             "performance_trends": trend_data,
             "notifications": notifications,
             "deadline_status": deadline_status,
-            "time_remaining": time_remaining.days if deadline_obj else None
+            "time_remaining": time_remaining.days if deadline_obj else None,
+            "attendance_summary": formatted_attendance,
         })
 
-    # Otherwise, render the full dashboard page with all the computed data
+    # 7. Render full dashboard
     return render(request, "dashboards/headteacher_dashboard.html", {
         "academic_years": available_years,
         "terms": available_terms,
@@ -581,7 +581,11 @@ def headteacher_dashboard(request):
         "performance_trends": trend_data,
         "notifications": notifications,
         "deadline_status": deadline_status,
+        "attendance_summary": formatted_attendance,
     })
+
+
+
 
 #------------ TEACHER DASHBOARDS -----------------------
 @login_required

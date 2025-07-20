@@ -120,6 +120,17 @@
                 
             }
         }
+        .alert-success {
+            background-color: #d4edda;
+            color: #155724;
+            font-weight: 500;
+        }
+
+        .alert-danger {
+            background-color: #f8d7da;
+            color: #721c24;
+            font-weight: 500;
+        }
     </style>
 </head>
 <body>
@@ -131,11 +142,6 @@
         </a>
         </div>
         <div class="navbar-icons">
-            <div class="notification-wrapper position-relative" style="cursor: pointer;" id="notificationBell">
-                <i class="fa fa-bell fs-4"></i>
-                <span id="notificationDot" class="position-absolute top-0 start-100 translate-middle badge rounded-circle bg-danger d-none" style="width: 10px; height: 10px; padding: 0;"></span>
-            </div>
-            
             <!-- User Profile Dropdown Template -->
             <div class="dropdown user-dropdown-wrapper position-relative">
                 <!-- User Icon -->
@@ -166,7 +172,7 @@
             <div class="col-lg-7">
                 <div class="card shadow-lg border-0 rounded-4">
                     <div class="card-body p-5">
-                    <h2 class="mb-4 text-center text-primary">Register a New CIS User</h2>
+                    <h2 class="mb-4 text-center text-teal">Register a New CIS User</h2>
 
                     <!-- Feedback Messages -->
                     {% if messages %}
@@ -260,30 +266,59 @@
                                     Logout
                                 </button>
                             </div>
+                            
                         </div>
+                        
                     </div>
+                    
                 </div>                
             </div>
         </div>
     </div>
+    <div class="modal fade" id="messageModal" tabindex="-1" aria-labelledby="messageModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content text-center p-4 border-0">
+                <div class="modal-body">
+                    {% if messages %}
+                    {% for message in messages %}
+                        <div class="alert 
+                                    {% if 'error' in message.tags %}alert-danger
+                                    {% elif 'success' in message.tags %}alert-success
+                                    {% else %}alert-info{% endif %} mb-0" role="alert">
+                        {{ message }}
+                        </div>
+                    {% endfor %}
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script>
-            // Logout Modal
         document.addEventListener("DOMContentLoaded", function () {
+            // Logout Modal
             const logoutBtn = document.getElementById("logoutBtn");
             const confirmLogout = document.getElementById("confirmLogout");
-            const logoutUrl = logoutBtn.getAttribute("data-logout-url");
-    
+            const logoutUrl = logoutBtn?.getAttribute("data-logout-url");
+
             const logoutModal = new bootstrap.Modal(document.getElementById("logoutModal"));
-    
-            logoutBtn.addEventListener("click", function (e) {
+
+            logoutBtn?.addEventListener("click", function (e) {
                 e.preventDefault();
                 logoutModal.show();
             });
-    
-            confirmLogout.addEventListener("click", function () {
+
+            confirmLogout?.addEventListener("click", function () {
                 window.location.href = logoutUrl;
             });
+
+            // Message Modal (Success/Error)
+            const messageModalEl = document.getElementById("messageModal");
+            if (messageModalEl && messageModalEl.querySelector(".alert")) {
+                const messageModal = new bootstrap.Modal(messageModalEl);
+                messageModal.show();
+            }
 
             // User Dropdown
             const userIcon = document.getElementById("userIcon");
@@ -349,6 +384,5 @@
             });
         });
     </script>
-
 </body>
 </html>

@@ -1,8 +1,10 @@
 from django.db.models.signals import post_save
 from django.dispatch import receiver
 from django.db import transaction
-from core.models import Result, StudentMark, Student, Notification
+from django.contrib.auth import get_user_model
+from core.models import Result, StudentMark, Student, Notification, Teacher
 
+User = get_user_model()
 
 @receiver(post_save, sender=Result)
 def create_or_update_student_mark(sender, instance, created, **kwargs):
@@ -54,4 +56,12 @@ def create_notification_for_result_upload(sender, instance, created, **kwargs):
             sender=instance.teacher,
             message=f"{instance.teacher.first_name} {instance.teacher.last_name} uploaded {instance.subject.name} results for {instance.class_group.name}."
         )
+
+
+
+@receiver(post_save, sender=User)
+def create_teacher_profile(sender, instance, created, **kwargs):
+    if created and instance.role in ['teacher', 'headteacher']:
+        if not hasattr(instance, 'teacher_profile'):
+            Teacher.objects.create(user=instance, school=instance.school)
 

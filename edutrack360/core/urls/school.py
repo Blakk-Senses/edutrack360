@@ -11,7 +11,8 @@ from core.views.view_school import (
     submit_result, query_result, add_subject_to_department, subject_management,
     get_subjects_by_teacher, download_school_performance_pdf,
     get_classes_by_teacher_and_subject, get_headteacher_notifications, 
-    mark_notification_as_read,
+    mark_notification_as_read, teacher_attendance_summary, clock_in,
+    clock_out, get_today_clock_status, confirm_clock_in,
     
 
 )
@@ -65,4 +66,9 @@ urlpatterns = [
     path('notifications/in/', get_headteacher_notifications, name='get_headteacher_notifications'),
     path('notifications/mark-as-read/<int:notification_id>/', mark_notification_as_read, name='mark_notification_as_read'),
 
+    path('clock-in/', clock_in, name='clock_in'),
+    path('clock-out/', clock_out, name='clock_out'),
+    path('today-clock-status/', get_today_clock_status, name='get_today_clock'),
+    path('confirm-clock-in/', confirm_clock_in, name='confirm_clock_in'),
+    path('teacher-attendance-summary/', teacher_attendance_summary, name='teacher_attendance_summary'),
 ]

@@ -97,6 +97,8 @@
                 <p class="fs-6">Deadline: {{ deadline_status.deadline_date }}</p>
             </div>
             {% endif %}
+
+            {% csrf_token %}
             <!-- Filters Row -->
             <div class="row g-3 mb-4 align-items-end">
                 <div class="col-md-3">
@@ -143,6 +145,23 @@
                             </option>
                         {% endfor %}
                     </select>
+                </div>
+            </div>
+
+            <!-- Clock In / Clock Out Row -->
+            <div class="row g-3 mb-4">
+                <div class="col-md-6">
+                    <button id="clockInBtn" class="btn btn-primary w-100">
+                        <i class="fas fa-clock me-2"></i> Clock In
+                    </button>
+                    <div id="clockInStatus" class="mt-2 text-success small fw-semibold"></div>
+                </div>
+
+                <div class="col-md-6">
+                    <button id="clockOutBtn" class="btn btn-danger w-100">
+                        <i class="fas fa-door-open me-2"></i> Clock Out
+                    </button>
+                    <div id="clockOutStatus" class="mt-2 text-success small fw-semibold"></div>
                 </div>
             </div>
     
@@ -236,206 +255,279 @@
     <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script>
-        function fetchDashboardData() {
-            let subject_id = $("#subjectFilter").val();
-            let class_id = $("#classFilter").val();
-            let academic_year = $("#yearFilter").val();
-            let term = $("#termFilter").val();
-    
-            $.ajax({
-                url: "{% url 'dashboards:subject_teacher_dashboard' %}",
-                type: "GET",
-                data: { subject_id, class_id, academic_year, term },
-                headers: { "X-Requested-With": "XMLHttpRequest" },
-                success: function (data) {
-                    // Update dashboard cards
-                    $(".total-students-assessed .value").text(data.total_students_assessed);
-                    $(".average-class-performance .value").text(data.average_class_performance + "%");
-    
-                    let bestStudentsHtml = data.best_students.map(s => `<li>${s.name} - ${s.mark}%</li>`).join("");
-                    $(".best-performing-students .value").html(bestStudentsHtml || "<li>No data</li>");
-    
-                    let weakestStudentsHtml = data.weakest_students.map(s => `<li>${s.name} - ${s.mark}%</li>`).join("");
-                    $(".weakest-performing-students .value").html(weakestStudentsHtml || "<li>No data</li>");
-    
-                    // Update performance distribution chart
-                    updateScoreDistributionChart(data.performance_distribution);
-                },
-                error: function (xhr) {
-                    console.error("Error fetching dashboard data:", xhr);
+    // ✅ CSRF Setup
+    $(function () {
+        const csrftoken = $('input[name="csrfmiddlewaretoken"]').val();
+
+        $.ajaxSetup({
+            beforeSend: function (xhr, settings) {
+                if (!/^(GET|HEAD|OPTIONS|TRACE)$/i.test(settings.type) && !this.crossDomain) {
+                    xhr.setRequestHeader("X-CSRFToken", csrftoken);
                 }
-            });
-        }
-    
-        // Fetch data when filters change
-        $("#subjectFilter, #classFilter, #yearFilter, #termFilter").change(fetchDashboardData);
-    
-        // Load data initially
-        $(document).ready(fetchDashboardData);
-    
-        // Initialize Chart.js bar chart for score distribution
-        const scoreLabels = ["80-100", "55-79", "50-54", "40-49", "0-39"];
-        const ctx = document.getElementById("performanceChart").getContext("2d");
-    
-        let distributionChart = new Chart(ctx, {
-            type: "bar",
-            data: {
-                labels: scoreLabels,
-                datasets: [{
-                    label: "Number of Students",
-                    data: [0, 0, 0, 0, 0],
-                    backgroundColor: "rgba(54, 162, 235, 0.6)",
-                    borderColor: "rgba(54, 162, 235, 1)",
-                    borderWidth: 1
-                }]
+            }
+        });
+
+        fetchDashboardData();
+        loadClockStatus();
+    });
+
+    // 📊 Fetch Subject Teacher Dashboard
+    function fetchDashboardData() {
+        let subject_id = $("#subjectFilter").val();
+        let class_id = $("#classFilter").val();
+        let academic_year = $("#yearFilter").val();
+        let term = $("#termFilter").val();
+
+        $.ajax({
+            url: "{% url 'dashboards:subject_teacher_dashboard' %}",
+            type: "GET",
+            data: { subject_id, class_id, academic_year, term },
+            headers: { "X-Requested-With": "XMLHttpRequest" },
+            success: function (data) {
+                $(".total-students-assessed .value").text(data.total_students_assessed);
+                $(".average-class-performance .value").text(data.average_class_performance + "%");
+
+                let bestStudentsHtml = data.best_students.map(s => `<li>${s.name} - ${s.mark}%</li>`).join("");
+                $(".best-performing-students .value").html(bestStudentsHtml || "<li>No data</li>");
+
+                let weakestStudentsHtml = data.weakest_students.map(s => `<li>${s.name} - ${s.mark}%</li>`).join("");
+                $(".weakest-performing-students .value").html(weakestStudentsHtml || "<li>No data</li>");
+
+                updateScoreDistributionChart(data.performance_distribution);
             },
-            options: {
-                responsive: true,
-                animation: {
-                    duration: 0
+            error: function (xhr) {
+                console.error("Error fetching dashboard data:", xhr);
+            }
+        });
+    }
+
+    $("#subjectFilter, #classFilter, #yearFilter, #termFilter").change(function () {
+        fetchDashboardData();
+        loadClockStatus();
+    });
+
+    // 📊 Chart Setup
+    const scoreLabels = ["80-100", "55-79", "50-54", "40-49", "0-39"];
+    const ctx = document.getElementById("performanceChart").getContext("2d");
+    let distributionChart = new Chart(ctx, {
+        type: "bar",
+        data: {
+            labels: scoreLabels,
+            datasets: [{
+                label: "Number of Students",
+                data: [0, 0, 0, 0, 0],
+                backgroundColor: "rgba(54, 162, 235, 0.6)",
+                borderColor: "rgba(54, 162, 235, 1)",
+                borderWidth: 1
+            }]
+        },
+        options: {
+            responsive: true,
+            animation: { duration: 0 },
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    title: { display: true, text: "Number of Students" }
                 },
-                scales: {
-                    y: {
-                        beginAtZero: true,
-                        title: {
-                            display: true,
-                            text: "Number of Students"
-                        }
-                    },
-                    x: {
-                        title: {
-                            display: true,
-                            text: "Score Range"
-                        }
-                    }
+                x: {
+                    title: { display: true, text: "Score Range" }
                 }
             }
+        }
+    });
+
+    function updateScoreDistributionChart(bucketData) {
+        const counts = scoreLabels.map(label => bucketData[label] || 0);
+        distributionChart.data.datasets[0].data = counts;
+        distributionChart.update('none');
+    }
+
+    // ✅ Clock-In & Clock-Out
+    function getAcademicData() {
+        return {
+            academic_year: $('#yearFilter').val(),
+            term: $('#termFilter').val()
+        };
+    }
+
+    function updateStatusMessages(data, type) {
+        const timeFormatted = data.time ? ` at ${data.time}` : '';
+        if (type === 'in') {
+            $('#clockInStatus').text((data.message || '') + timeFormatted);
+        } else {
+            $('#clockOutStatus').text((data.message || '') + timeFormatted);
+        }
+    }
+
+    function loadClockStatus() {
+        $.get("/school/today-clock-status/", function (data) {
+            if (data.clock_in) {
+                $('#clockInStatus').text(`Already clocked in at ${data.clock_in}`);
+                $('#clockInBtn').prop('disabled', true).addClass('btn-secondary').removeClass('btn-primary');
+            } else {
+                $('#clockInStatus').text("Not clocked in yet.");
+                $('#clockInBtn').prop('disabled', false).addClass('btn-primary').removeClass('btn-secondary');
+            }
+
+            if (data.clock_out) {
+                $('#clockOutStatus').text(`Clocked out at ${data.clock_out}`);
+                $('#clockOutBtn').prop('disabled', true).addClass('btn-secondary').removeClass('btn-danger');
+            } else {
+                $('#clockOutStatus').text("Not clocked out yet.");
+                $('#clockOutBtn').prop('disabled', false).addClass('btn-danger').removeClass('btn-secondary');
+            }
         });
-    
-        // Function to update chart data without animation
-        function updateScoreDistributionChart(bucketData) {
-            const counts = scoreLabels.map(label => bucketData[label] || 0);
-            distributionChart.data.datasets[0].data = counts;
-            distributionChart.update('none'); // Instant update
+    }
+
+    $('#clockInBtn').click(function (e) {
+        e.preventDefault();
+
+        const today = new Date();
+        const day = today.getDay();
+        if (day === 0 || day === 6) {
+            updateStatusMessages({ message: "Clock-in is only allowed on weekdays." }, 'in');
+            return;
         }
 
-        const alertElement = document.getElementById("deadlineAlert");
-
-        if (alertElement) {
-            let flashInterval;
-
-            // Function to toggle alert visibility for flashing effect
-            function flashAlert() {
-                alertElement.classList.toggle("flashing");  // Flashing effect
-            }
-
-            // Start flashing if the deadline is within 14 days
-            const currentDate = new Date();
-            const deadlineDate = new Date("{{ deadline_status.deadline_date }}");
-            const timeRemaining = deadlineDate - currentDate;
-
-            if (timeRemaining <= 14 * 24 * 60 * 60 * 1000 && timeRemaining > 0) {  // Deadline is within 14 days
-                flashInterval = setInterval(flashAlert, 1000);  // Flash every 1 second
-            }
-
-            // Make sure the alert is shown initially
-            alertElement.classList.add("show");  // Ensure the alert is shown
-
-            // Auto hide the alert after the deadline has passed
-            if (currentDate >= deadlineDate) {
-                setTimeout(function () {
-                    alertElement.classList.add("custom-fade-out");
-                }, 20000);
-            }
-
-            // Clean up flashing when the alert is manually dismissed or hidden
-            alertElement.addEventListener("close", function() {
-                clearInterval(flashInterval); // Stop flashing
-            });
+        const now = today.getHours() * 60 + today.getMinutes();
+        const start = 6 * 60;
+        const end = 15 * 60;
+        if (now < start || now > end) {
+            updateStatusMessages({ message: "Clock-in allowed only between 6:00 AM and 3:00 PM." }, 'in');
+            return;
         }
 
-        // Logout Modal
-        document.addEventListener("DOMContentLoaded", function () {
-            const logoutBtn = document.getElementById("logoutBtn");
-            const confirmLogout = document.getElementById("confirmLogout");
-            const logoutUrl = logoutBtn.getAttribute("data-logout-url");
-    
-            const logoutModal = new bootstrap.Modal(document.getElementById("logoutModal"));
-    
-            logoutBtn.addEventListener("click", function (e) {
-                e.preventDefault();
-                logoutModal.show();
+        const { academic_year, term } = getAcademicData();
+        $.post('/school/clock-in/', { academic_year, term })
+            .done(function (response) {
+                updateStatusMessages(response, 'in');
+                $('#clockInBtn').prop('disabled', true).addClass('btn-secondary').removeClass('btn-primary');
+            })
+            .fail(function (xhr) {
+                const res = xhr.responseJSON || {};
+                updateStatusMessages({ message: res.error || 'Clock-in failed.' }, 'in');
             });
-    
-            confirmLogout.addEventListener("click", function () {
-                window.location.href = logoutUrl;
+    });
+
+    $('#clockOutBtn').click(function (e) {
+        e.preventDefault();
+        const { academic_year, term } = getAcademicData();
+        $.post('/school/clock-out/', { academic_year, term })
+            .done(function (response) {
+                updateStatusMessages(response, 'out');
+                $('#clockOutBtn').prop('disabled', true).addClass('btn-secondary').removeClass('btn-danger');
+            })
+            .fail(function (xhr) {
+                const res = xhr.responseJSON || {};
+                updateStatusMessages({ message: res.error || 'Clock-out failed.' }, 'out');
             });
-        });
+    });
 
-        const userIcon = document.getElementById('userIcon');
-        const userDropdown = document.getElementById('userDropdown');
-        const dropdownItems = userDropdown.querySelectorAll('.dropdown-item');
-        let activeIndex = -1;
+    // 🔔 Deadline alert
+    const alertElement = document.getElementById("deadlineAlert");
+    if (alertElement) {
+        let flashInterval;
+        const currentDate = new Date();
+        const deadlineDate = new Date("{{ deadline_status.deadline_date }}");
+        const timeRemaining = deadlineDate - currentDate;
 
-        // Toggle dropdown
-        userIcon.addEventListener('click', (e) => {
+        function flashAlert() {
+            alertElement.classList.toggle("flashing");
+        }
+
+        if (timeRemaining <= 14 * 24 * 60 * 60 * 1000 && timeRemaining > 0) {
+            flashInterval = setInterval(flashAlert, 1000);
+        }
+
+        alertElement.classList.add("show");
+
+        if (currentDate >= deadlineDate) {
+            setTimeout(() => {
+                alertElement.classList.add("custom-fade-out");
+            }, 20000);
+        }
+
+        alertElement.addEventListener("close", () => clearInterval(flashInterval));
+    }
+
+    // 🔒 Logout Modal
+    document.addEventListener("DOMContentLoaded", () => {
+        const logoutBtn = document.getElementById("logoutBtn");
+        const confirmLogout = document.getElementById("confirmLogout");
+        const logoutUrl = logoutBtn.getAttribute("data-logout-url");
+
+        const logoutModal = new bootstrap.Modal(document.getElementById("logoutModal"));
+
+        logoutBtn.addEventListener("click", e => {
             e.preventDefault();
-            userDropdown.classList.toggle('show');
-            userDropdown.classList.toggle('d-none');
-            activeIndex = -1;
-            clearDropdownActive();
+            logoutModal.show();
         });
 
-        // Close on outside click
-        window.addEventListener('click', (e) => {
-            if (!e.target.closest('.user-dropdown-wrapper')) {
+        confirmLogout.addEventListener("click", () => {
+            window.location.href = logoutUrl;
+        });
+    });
+
+    // 👤 User Dropdown Navigation
+    const userIcon = document.getElementById('userIcon');
+    const userDropdown = document.getElementById('userDropdown');
+    const dropdownItems = userDropdown.querySelectorAll('.dropdown-item');
+    let activeIndex = -1;
+
+    userIcon.addEventListener('click', (e) => {
+        e.preventDefault();
+        userDropdown.classList.toggle('show');
+        userDropdown.classList.toggle('d-none');
+        activeIndex = -1;
+        clearDropdownActive();
+    });
+
+    window.addEventListener('click', (e) => {
+        if (!e.target.closest('.user-dropdown-wrapper')) {
             userDropdown.classList.remove('show');
             userDropdown.classList.add('d-none');
             clearDropdownActive();
-            }
-        });
+        }
+    });
 
-        // Toggle with keyboard from icon
-        userIcon.addEventListener('keydown', (e) => {
-            if (e.key === 'Enter' || e.key === 'ArrowDown') {
+    userIcon.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === 'ArrowDown') {
             e.preventDefault();
             userDropdown.classList.add('show');
             userDropdown.classList.remove('d-none');
             focusItem(0);
-            }
-        });
+        }
+    });
 
-        // Keyboard nav inside dropdown
-        userDropdown.addEventListener('keydown', (e) => {
-            if (e.key === 'ArrowDown') {
+    userDropdown.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowDown') {
             e.preventDefault();
             focusItem((activeIndex + 1) % dropdownItems.length);
-            } else if (e.key === 'ArrowUp') {
+        } else if (e.key === 'ArrowUp') {
             e.preventDefault();
             focusItem((activeIndex - 1 + dropdownItems.length) % dropdownItems.length);
-            } else if (e.key === 'Enter') {
+        } else if (e.key === 'Enter') {
             e.preventDefault();
             dropdownItems[activeIndex]?.click();
-            } else if (e.key === 'Escape') {
+        } else if (e.key === 'Escape') {
             userDropdown.classList.remove('show');
             userDropdown.classList.add('d-none');
             clearDropdownActive();
-            }
-        });
-
-        function focusItem(index) {
-            clearDropdownActive();
-            activeIndex = index;
-            const item = dropdownItems[activeIndex];
-            item.classList.add('active');
-            item.focus();
         }
+    });
 
-        function clearDropdownActive() {
-            dropdownItems.forEach(item => item.classList.remove('active'));
-        }
+    function focusItem(index) {
+        clearDropdownActive();
+        activeIndex = index;
+        dropdownItems[activeIndex].classList.add('active');
+        dropdownItems[activeIndex].focus();
+    }
 
-    </script>
+    function clearDropdownActive() {
+        dropdownItems.forEach(item => item.classList.remove('active'));
+    }
+</script>
+
 
 </body>
 </html>

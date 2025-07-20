@@ -123,13 +123,14 @@ CHANNEL_LAYERS = {
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.postgresql',
-        'NAME': 'edutrack360',  # The name of the PostgreSQL database you just created
-        'USER': 'edutrack_user',  # The PostgreSQL user you created
-        'PASSWORD': 'selinam7',  # The password for the PostgreSQL user
-        'HOST': 'localhost',  # Use 'localhost' if your PostgreSQL is on the same machine
-        'PORT': '5432',  # The default PostgreSQL port
+        'NAME': 'edutrack360',
+        'USER': 'edutrack_admin',
+        'PASSWORD': 'selinam7', 
+        'HOST': 'localhost',
+        'PORT': '5432',
     }
 }
+
 
 import os
 
@@ -227,11 +228,11 @@ AUTHENTICATION_BACKENDS = [
 
 LANGUAGE_CODE = 'en-us'
 
-TIME_ZONE = 'UTC'
-
 USE_I18N = True
 
 USE_TZ = True
+TIME_ZONE = 'Africa/Accra'
+
 
 
 # Static files (CSS, JavaScript, Images)

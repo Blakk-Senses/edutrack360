@@ -107,8 +107,11 @@
             <i class="fas fa-file-upload"></i>
             <span class="tooltip">Submit Results</span>
         </a>
+        <a href="{% url 'school:teacher_attendance_summary' %}">
+            <i class="fas fa-calendar-check"></i>
+            <span class="tooltip">Attendance Summary</span>
+        </a>
     </div>
-
     <div class="main-content">
         <div class="container mt-4">
             {% if deadline_status %}
@@ -122,9 +125,11 @@
                     {{ request.user.school|default:"Your" }} Dashboard
                 </h3>
             </div>
-            
-            <!-- Filters -->
-            <div class="row g-3 mb-4 align-items-end">
+
+            {% csrf_token %}
+
+            <!-- Filters Row -->
+            <div class="row g-3 mb-2 align-items-end">
                 <div class="col-md-6">
                     <label for="yearFilter" class="form-label">Academic Year</label>
                     <select id="yearFilter" class="form-control">
@@ -133,6 +138,7 @@
                         {% endfor %}
                     </select>
                 </div>
+
                 <div class="col-md-6">
                     <label for="termFilter" class="form-label">Term</label>
                     <select id="termFilter" class="form-control">
@@ -142,7 +148,24 @@
                     </select>
                 </div>
             </div>
-    
+
+            <!-- Clock In / Clock Out Row -->
+            <div class="row g-3 mb-4">
+                <div class="col-md-6">
+                    <button id="clockInBtn" class="btn btn-primary w-100">
+                        <i class="fas fa-clock me-2"></i> Clock In
+                    </button>
+                    <div id="clockInStatus" class="mt-2 text-success small fw-semibold"></div>
+                </div>
+
+                <div class="col-md-6">
+                    <button id="clockOutBtn" class="btn btn-danger w-100">
+                        <i class="fas fa-door-open me-2"></i> Clock Out
+                    </button>
+                    <div id="clockOutStatus" class="mt-2 text-success small fw-semibold"></div>
+                </div>
+            </div>
+
             <!-- Dashboard Metrics -->
             <div class="row g-3">
                 <!-- Total Students -->
@@ -210,6 +233,79 @@
                         <div class="icon"><i class="fas fa-star"></i></div>
                     </div>
                 </div>
+                <!-- Today's Teacher Attendance Table -->
+                <div class="col-md-12">
+                    <div class="custom-card mt-4">
+                        <div class="card-header">
+                            <strong id="attendanceCardTitle">
+                                Today's Teacher Attendance ({{ selected_term }} {{ selected_year }})
+                            </strong>
+                        </div>
+                        <div class="card-body table-responsive">
+                            <table class="table table-bordered align-middle">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>Teacher</th>
+                                        <th>Check-In</th>
+                                        <th>Check-Out</th>
+                                        <th>Status</th>
+                                        <th>Confirmed</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="attendanceTableBody">
+                                    {% for entry in attendance_summary %}
+                                    <tr>
+                                        <td>{{ entry.teacher__user__first_name }} {{ entry.teacher__user__last_name }}</td>
+                                        <td>
+                                            {% if entry.check_in_time %}
+                                                {{ entry.check_in_time|date:"g:i A" }}
+                                            {% else %}
+                                                —
+                                            {% endif %}
+                                        </td>
+                                        <td>
+                                            {% if entry.check_out_time %}
+                                                {{ entry.check_out_time|date:"g:i A" }}
+                                            {% else %}
+                                                —
+                                            {% endif %}
+                                        </td>
+                                        <td>
+                                            {% if entry.was_present %}
+                                                {% if entry.is_late %}
+                                                    <span class="badge bg-warning text-dark">Late</span>
+                                                {% else %}
+                                                    <span class="badge bg-success">On Time</span>
+                                                {% endif %}
+                                            {% else %}
+                                                <span class="badge bg-danger">Absent</span>
+                                            {% endif %}
+                                        </td>
+                                        <td>
+                                            {% if entry.confirmed_by_headteacher %}
+                                                ✅ {{ entry.confirmation_time|date:"g:i A" }}
+                                            {% elif entry.check_in_time %}
+                                                <button class="btn btn-sm btn-outline-primary confirm-btn" data-id="{{ entry.id }}">
+                                                    Confirm
+                                                </button>
+                                            {% else %}
+                                                —
+                                            {% endif %}
+                                        </td>
+
+                                    </tr>
+                                    {% empty %}
+                                    <tr>
+                                        <td colspan="5" class="text-center">No attendance records for today.</td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+
     
                 <!-- Performance Trend Chart -->
                 <div class="col-md-12">
@@ -273,35 +369,112 @@
     <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script>
-        function formatPercent(value) {
-            return value !== null && !isNaN(value) ? parseFloat(value).toFixed(2) + "%" : "N/A";
-        }
-    
         $(document).ready(function () {
-        // Load dashboard data on page load
-            fetchHeadteacherDashboardData();
+            const csrftoken = $('input[name="csrfmiddlewaretoken"]').val();
 
-            // Scroll to "Recent Uploads" and hide red dot on bell click
-            $("#notificationBell").click(function (event) {
-                event.preventDefault();
-
-                const target = $(".recent-uploads");
-                if (target.length) {
-                    $("html, body").animate({
-                        scrollTop: target.offset().top - 100
-                    }, 600);
-
-                    // Hide the red notification dot
-                    $("#notificationDot").addClass("d-none");
+            $.ajaxSetup({
+                beforeSend: function (xhr, settings) {
+                    if (!/^(GET|HEAD|OPTIONS|TRACE)$/.test(settings.type) && !this.crossDomain) {
+                        xhr.setRequestHeader("X-CSRFToken", csrftoken);
+                    }
                 }
             });
 
-            // Detect changes to year/term filters
-            $("#yearFilter, #termFilter").on("change", fetchHeadteacherDashboardData);
+            fetchHeadteacherDashboardData();
+            loadClockStatus();
+
+            $('#clockInBtn').click(function (e) {
+                e.preventDefault();
+                const today = new Date();
+                const day = today.getDay();
+                if (day === 0 || day === 6) {
+                    updateStatusMessages({ message: "Clock-in is only allowed on weekdays." }, 'in');
+                    return;
+                }
+
+                const now = today.getHours() * 60 + today.getMinutes();
+                if (now < 6 * 60 || now > 15 * 60) {
+                    updateStatusMessages({ message: "Clock-in allowed only between 6:00 AM and 3:00 PM." }, 'in');
+                    return;
+                }
+
+                const { academic_year, term } = getAcademicData();
+                $.ajax({
+                    type: 'POST',
+                    url: '/school/clock-in/',
+                    data: { academic_year, term },
+                    success: function (response) {
+                        updateStatusMessages(response, 'in');
+                        $('#clockInBtn').prop('disabled', true).addClass('btn-secondary').removeClass('btn-primary');
+                    },
+                    error: function (xhr) {
+                        const res = xhr.responseJSON || {};
+                        updateStatusMessages({ message: res.error || 'Clock-in failed.' }, 'in');
+                    }
+                });
+            });
+
+            $('#clockOutBtn').click(function (e) {
+                e.preventDefault();
+                const { academic_year, term } = getAcademicData();
+                $.ajax({
+                    type: 'POST',
+                    url: '/school/clock-out/',
+                    data: { academic_year, term },
+                    success: function (response) {
+                        updateStatusMessages(response, 'out');
+                        $('#clockOutBtn').prop('disabled', true).addClass('btn-secondary').removeClass('btn-danger');
+                    },
+                    error: function (xhr) {
+                        const res = xhr.responseJSON || {};
+                        updateStatusMessages({ message: res.error || 'Clock-out failed.' }, 'out');
+                    }
+                });
+            });
+
+            $("#yearFilter, #termFilter").on("change", function () {
+                fetchHeadteacherDashboardData();
+                loadClockStatus();
+            });
+
+            $("#notificationBell").click(function (event) {
+                event.preventDefault();
+                const target = $(".recent-uploads");
+                if (target.length) {
+                    $("html, body").animate({ scrollTop: target.offset().top - 100 }, 600);
+                    $("#notificationDot").addClass("d-none");
+                }
+            });
         });
 
-        function formatPercent(value) {
-            return value !== null && !isNaN(value) ? parseFloat(value).toFixed(2) + "%" : "N/A";
+        function getAcademicData() {
+            return {
+                academic_year: $('#yearFilter').val(),
+                term: $('#termFilter').val()
+            };
+        }
+
+        function updateStatusMessages(data, type) {
+            const timeFormatted = data.time ? ` at ${data.time}` : '';
+            if (type === 'in') {
+                $('#clockInStatus').text((data.message || '') + timeFormatted);
+            } else {
+                $('#clockOutStatus').text((data.message || '') + timeFormatted);
+            }
+        }
+
+        function loadClockStatus() {
+            $.get("/school/today-clock-status/", function (data) {
+                $('#clockInStatus').text(data.clock_in ? `Already clocked in at ${data.clock_in}` : "Not clocked in yet.");
+                $('#clockInBtn').prop('disabled', !!data.clock_in)
+                    .toggleClass('btn-primary', !data.clock_in)
+                    .toggleClass('btn-secondary', !!data.clock_in);
+
+                $('#clockOutStatus').text(data.clock_out ? `Clocked out at ${data.clock_out}` : "Not clocked out yet.");
+                $('#clockOutBtn').prop('disabled', !!data.clock_out)
+                    .toggleClass('btn-danger', !data.clock_out)
+                    .toggleClass('btn-secondary', !!data.clock_out);
+            });
         }
 
         function fetchHeadteacherDashboardData() {
@@ -314,98 +487,157 @@
                 headers: { "X-Requested-With": "XMLHttpRequest" },
                 success: function (data) {
                     $(".total-students-assessed .value").text(data.total_students_assessed || 0);
-                    $(".average-school-performance .value").text(formatPercent(data.total_school_average));
+                    $(".average-school-performance .value").text(
+                        data.total_school_average !== null ? `${parseFloat(data.total_school_average).toFixed(2)}%` : "N/A"
+                    );
                     $(".total-teachers .value").text(data.total_teachers || 0);
+                    $("#attendanceCardTitle").text(`Today's Teacher Attendance (${term} ${academic_year})`);
 
-                    const bestHtml = data.best_performing_subjects.length
-                        ? data.best_performing_subjects.map(s => `<li>${s.subject} (${formatPercent(s.average_score)})</li>`).join("")
-                        : "<li>No data available</li>";
-                    $(".best-performing-subjects .value").html(bestHtml);
+                    // Attendance
+                    const table = document.querySelector("#attendanceTableBody");
+                    table.innerHTML = "";
 
-                    const weakHtml = data.worst_performing_subjects.length
-                        ? data.worst_performing_subjects.map(s => `<li>${s.subject} (${formatPercent(s.average_score)})</li>`).join("")
-                        : "<li>No data available</li>";
-                    $(".weakest-performing-subjects .value").html(weakHtml);
-
-                    const classHtml = data.best_performing_classes.length
-                        ? data.best_performing_classes.map(c => `<li>${c.class_name} (${formatPercent(c.average_score)})</li>`).join("")
-                        : "<li>No data available</li>";
-                    $(".best-performing-classes .value").html(classHtml);
-
-                    const notifHtml = data.notifications.length
-                        ? data.notifications.map(n => `<li>${n}</li>`).join("")
-                        : "<li>No recent uploads</li>";
-                    $(".recent-uploads").html(notifHtml);
-
-                    // Show red dot only if there are new notifications
-                    if (data.notifications.length > 0) {
-                        $("#notificationDot").removeClass("d-none");
+                    if (data.attendance_summary?.length) {
+                        data.attendance_summary.forEach(entry => {
+                            table.innerHTML += `
+                                <tr>
+                                    <td>${entry.teacher__user__first_name} ${entry.teacher__user__last_name}</td>
+                                    <td>${entry.check_in_time ? formatAMPM(entry.check_in_time) : "—"}</td>
+                                    <td>${entry.check_out_time ? formatAMPM(entry.check_out_time) : "—"}</td>
+                                    <td>
+                                        ${entry.was_present
+                                            ? entry.is_late
+                                                ? '<span class="badge bg-warning text-dark">Late</span>'
+                                                : '<span class="badge bg-success">On Time</span>'
+                                            : '<span class="badge bg-danger">Absent</span>'}
+                                    </td>
+                                    <td>
+                                        ${entry.confirmed_by_headteacher
+                                            ? `✅ ${formatAMPM(entry.confirmation_time)}`
+                                            : entry.check_in_time
+                                                ? `<button class="btn btn-sm btn-outline-primary confirm-btn" data-id="${entry.id}">Confirm</button>`
+                                                : "—"}
+                                    </td>
+                                </tr>`;
+                        });
                     } else {
-                        $("#notificationDot").addClass("d-none");
+                        table.innerHTML = `<tr><td colspan="5" class="text-center">No attendance data available.</td></tr>`;
                     }
 
-                    updateTrendChart(data.performance_trends);
+                    // Top Subjects
+                    const bestSubjects = $(".best-performing-subjects .value").empty();
+                    if (data.best_performing_subjects?.length) {
+                        data.best_performing_subjects.forEach(item => {
+                            bestSubjects.append(`<li>${item.subject} - ${item.average_score.toFixed(2)}%</li>`);
+                        });
+                    } else {
+                        bestSubjects.append("<li>No data</li>");
+                    }
+
+                    // Weakest Subjects
+                    const worstSubjects = $(".weakest-performing-subjects .value").empty();
+                    if (data.worst_performing_subjects?.length) {
+                        data.worst_performing_subjects.forEach(item => {
+                            worstSubjects.append(`<li>${item.subject} - ${item.average_score.toFixed(2)}%</li>`);
+                        });
+                    } else {
+                        worstSubjects.append("<li>No data</li>");
+                    }
+
+                    // Best Classes
+                    const bestClasses = $(".best-performing-classes .value").empty();
+                    if (data.best_performing_classes?.length) {
+                        data.best_performing_classes.forEach(item => {
+                            bestClasses.append(`<li>${item.class_name} - ${item.average_score.toFixed(2)}%</li>`);
+                        });
+                    } else {
+                        bestClasses.append("<li>No data</li>");
+                    }
+
+                    // Performance Trends
+                    if (data.performance_trends?.length) {
+                        const labels = data.performance_trends.map(item => item.class_name);
+                        const values = data.performance_trends.map(item => item.score);
+
+                        const ctx = document.getElementById("performanceTrendsChart").getContext("2d");
+                        if (window.performanceChart) {
+                            window.performanceChart.destroy();
+                        }
+                        window.performanceChart = new Chart(ctx, {
+                            type: "bar",
+                            data: {
+                                labels: labels,
+                                datasets: [{
+                                    label: "Average Score",
+                                    data: values,
+                                    backgroundColor: "rgba(54, 162, 235, 0.6)",
+                                    borderColor: "rgba(54, 162, 235, 1)",
+                                    borderWidth: 1
+                                }]
+                            },
+                            options: {
+                                responsive: true,
+                                scales: {
+                                    y: {
+                                        beginAtZero: true,
+                                        max: 100
+                                    }
+                                }
+                            }
+                        });
+                    }
+
+                    // Notifications
+                    const uploadsList = $(".recent-uploads.value").empty();
+                    if (data.notifications?.length) {
+                        data.notifications.forEach(msg => {
+                            uploadsList.append(`<li>${msg}</li>`);
+                        });
+                    } else {
+                        uploadsList.append("<li>No recent uploads.</li>");
+                    }
+
+                    // Deadline Alert
+                    if (data.deadline_status) {
+                        $("#deadlineAlert").removeClass().addClass(`alert alert-${data.deadline_status.status} alert-dismissible fade show`);
+                        $("#deadlineAlert .fs-5").text(data.deadline_status.message);
+                        $("#deadlineAlert .fs-6").text(`Deadline: ${data.deadline_status.deadline_date}`);
+                    }
+                },
+                error: function () {
+                    console.error("Failed to fetch dashboard data.");
                 }
             });
         }
 
-        // Chart logic
-        const ctx = document.getElementById("performanceTrendsChart").getContext("2d");
-        const trendChart = new Chart(ctx, {
-            type: "bar",
-            data: {
-                labels: [],
-                datasets: [{
-                    label: "Average Score by Class",
-                    data: [],
-                    backgroundColor: "rgba(54, 162, 235, 0.6)",
-                    borderColor: "rgba(54, 162, 235, 1)",
-                    borderWidth: 1
-                }]
-            },
-            options: {
-                responsive: true,
-                scales: {
-                    y: {
-                        beginAtZero: true,
-                        max: 100,
-                        title: {
-                            display: true,
-                            text: "Average Score (%)"
-                        }
-                    },
-                    x: {
-                        title: {
-                            display: true,
-                            text: "Class"
-                        }
-                    }
-                }
-            }
-        });
-
-        function updateTrendChart(trendData) {
-            const labels = trendData.map(e => e.class_name);
-            const scores = trendData.map(e => e.score);
-            trendChart.data.labels = labels;
-            trendChart.data.datasets[0].data = scores;
-            trendChart.update();
+        function formatAMPM(datetimeStr) {
+            if (!datetimeStr) return "—";
+            const d = new Date(datetimeStr);
+            if (isNaN(d.getTime())) return "—";
+            let hours = d.getHours();
+            const minutes = d.getMinutes().toString().padStart(2, '0');
+            const ampm = hours >= 12 ? 'PM' : 'AM';
+            hours = hours % 12 || 12;
+            return `${hours}:${minutes} ${ampm}`;
         }
-    
-        // Filter change listeners
-        $("#yearFilter, #termFilter").on("change", fetchHeadteacherDashboardData);
-    
-        // Initial load
-        $(document).ready(fetchHeadteacherDashboardData);
-    
-        // ✅ Scroll to "Recent Uploads" when the notification bell is clicked
-        $("#notificationBell").click(function (event) {
-            event.preventDefault();
-            $('html, body').animate({
-                scrollTop: $(".recent-uploads").offset().top
-            }, 500);
+
+        // Confirm Clock-in
+        $("#attendanceTableBody").on("click", ".confirm-btn", function () {
+            const attendanceId = $(this).data("id");
+
+            $.ajax({
+                type: "POST",
+                url: "/school/confirm-clock-in/",
+                data: { attendance_id: attendanceId },
+                headers: { "X-CSRFToken": $('input[name="csrfmiddlewaretoken"]').val() },
+                success: function () {
+                    fetchHeadteacherDashboardData();
+                },
+                error: function () {
+                    alert("Confirmation failed. Try again.");
+                }
+            });
         });
-    
         // Logout Modal
         document.addEventListener("DOMContentLoaded", function () {
             const logoutBtn = document.getElementById("logoutBtn");
@@ -423,37 +655,7 @@
                 window.location.href = logoutUrl;
             });
         });
-    
-        const alertElement = document.getElementById("deadlineAlert");
-    
-        if (alertElement) {
-            let flashInterval;
-    
-            function flashAlert() {
-                alertElement.classList.toggle("flashing");
-            }
-    
-            const currentDate = new Date();
-            const deadlineDate = new Date("{{ deadline_status.deadline_date }}");
-            const timeRemaining = deadlineDate - currentDate;
-    
-            if (timeRemaining <= 14 * 24 * 60 * 60 * 1000 && timeRemaining > 0) {
-                flashInterval = setInterval(flashAlert, 1000);
-            }
-    
-            alertElement.classList.add("show");
-    
-            if (currentDate >= deadlineDate) {
-                setTimeout(function () {
-                    alertElement.classList.add("custom-fade-out");
-                }, 20000);
-            }
-    
-            alertElement.addEventListener("close", function () {
-                clearInterval(flashInterval);
-            });
-        }
-        
+
         const userIcon = document.getElementById('userIcon');
         const userDropdown = document.getElementById('userDropdown');
         const dropdownItems = userDropdown.querySelectorAll('.dropdown-item');

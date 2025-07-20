@@ -6,7 +6,7 @@ from core.views.view_teacher import (
     get_classes, get_class_department, download_subject_analysis_pdf,
     class_performance_analysis, download_class_performance_pdf,
     upload_class_results, upload_subject_results, view_uploaded_files,
-    delete_result_entry, delete_result_file, view_result_entries
+    delete_result_entry, delete_result_file, view_result_entries,
     
 )
 
@@ -43,6 +43,7 @@ urlpatterns = [
     path("entry/<int:result_id>/delete/", delete_result_entry, name="delete_result_entry"),
     path("files/<slug:year>/<slug:term>/<int:subject_id>/<int:class_id>/view/", view_result_entries, name="view_result_entries"),
 
+    
 
 
 ]

@@ -3,6 +3,8 @@ import csv
 import io
 import json
 from decimal import Decimal
+from django.utils import timezone
+from datetime import date
 
 # Third-party libraries
 import pandas as pd
@@ -24,13 +26,14 @@ from django.db.models import Count, Q, Max
 from django.http import JsonResponse, HttpResponse
 from django.shortcuts import render, get_object_or_404
 from django.utils.text import slugify
-from django.views.decorators.http import require_http_methods
+from django.views.decorators.http import require_http_methods, require_POST
 
 # Local imports
 from core.forms import ResultUploadForm 
 from core.models import (
     Subject, Student, StudentMark, SubjectTeacher, ClassGroup,
-    Department, Result, ClassTeacher, Teacher,
+    Department, Result, ClassTeacher, Teacher, TeacherAttendance,
+    Notification
 )
 
 User = get_user_model()
@@ -1370,3 +1373,4 @@ def delete_result_entry(request, result_id):
     result = get_object_or_404(Result, id=result_id, teacher=teacher)
     result.delete()
     return JsonResponse({"message": "Entry deleted."})
+
