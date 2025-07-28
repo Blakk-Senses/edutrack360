@@ -1,0 +1,57 @@
+<div id="flash-message-container"></div>
+
+<style>
+  #flash-message-container {
+    position: fixed;
+    top: 65px;
+    left: 0;
+    width: 100%;
+    z-index: 1050;
+    text-align: center;
+    padding: 0;
+  }
+
+  .custom-flash-message {
+    background-color: saddlebrown !important;
+    color: white !important;
+    border: none;
+    border-radius: 4px;
+    margin: 0;
+    padding: 8px 16px;
+    font-size: 14px;
+    line-height: 1.4;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+  }
+
+  .custom-flash-message svg {
+    margin-right: 10px;
+  }
+</style>
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+<script>
+  function showFlashMessage(message, type = 'success') {
+    const container = $("#flash-message-container");
+
+    const icon = `
+      <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="white" viewBox="0 0 16 16" class="me-2">
+        <path d="M8 0a8 8 0 1 0 0 16A8 8 0 0 0 8 0zm3.354 5.354a.75.75 0 0 1 0 1.06l-4.25 4.25a.75.75 0 0 1-1.06 0l-2.25-2.25a.75.75 0 0 1 1.06-1.06L7 8.44l3.824-3.824a.75.75 0 0 1 1.06 0z"/>
+      </svg>
+    `;
+
+    const alert = $(`
+      <div class="alert custom-flash-message fade show" role="alert">
+        ${icon}
+        <div>${message}</div>
+      </div>
+    `);
+
+    container.html(alert);
+
+    setTimeout(() => {
+      alert.fadeOut(400, () => alert.remove());
+    }, 7000);
+  }
+</script>

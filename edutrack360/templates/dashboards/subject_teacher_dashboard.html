@@ -293,7 +293,7 @@
                 let weakestStudentsHtml = data.weakest_students.map(s => `<li>${s.name} - ${s.mark}%</li>`).join("");
                 $(".weakest-performing-students .value").html(weakestStudentsHtml || "<li>No data</li>");
 
-                updateScoreDistributionChart(data.performance_distribution);
+                updateScoreDistributionChart(data);
             },
             error: function (xhr) {
                 console.error("Error fetching dashboard data:", xhr);
@@ -306,8 +306,11 @@
         loadClockStatus();
     });
 
-    // 📊 Chart Setup
-    const scoreLabels = ["80-100", "55-79", "50-54", "40-49", "0-39"];
+    // 📊 Chart Setup with updated score ranges
+    const scoreLabels = [
+        "90-100", "80-89", "70-79", "60-69", "55-59",
+        "50-54", "45-49", "40-44", "0-39"
+    ];
     const ctx = document.getElementById("performanceChart").getContext("2d");
     let distributionChart = new Chart(ctx, {
         type: "bar",
@@ -315,9 +318,12 @@
             labels: scoreLabels,
             datasets: [{
                 label: "Number of Students",
-                data: [0, 0, 0, 0, 0],
-                backgroundColor: "rgba(54, 162, 235, 0.6)",
-                borderColor: "rgba(54, 162, 235, 1)",
+                data: new Array(scoreLabels.length).fill(0),
+                backgroundColor: [
+                    '#006400', '#228B22', '#32CD32', '#ADFF2F', '#FFFF00',
+                    '#FFA500', '#FF8C00', '#FF4500', '#FF0000'
+                ],
+                borderColor: "rgba(0, 0, 0, 0.1)",
                 borderWidth: 1
             }]
         },
@@ -336,8 +342,18 @@
         }
     });
 
-    function updateScoreDistributionChart(bucketData) {
-        const counts = scoreLabels.map(label => bucketData[label] || 0);
+    function updateScoreDistributionChart(data) {
+        const counts = [
+            data.bucket_90_100 || 0,
+            data.bucket_80_89 || 0,
+            data.bucket_70_79 || 0,
+            data.bucket_60_69 || 0,
+            data.bucket_55_59 || 0,
+            data.bucket_50_54 || 0,
+            data.bucket_45_49 || 0,
+            data.bucket_40_44 || 0,
+            data.bucket_0_39 || 0
+        ];
         distributionChart.data.datasets[0].data = counts;
         distributionChart.update('none');
     }
@@ -527,7 +543,6 @@
         dropdownItems.forEach(item => item.classList.remove('active'));
     }
 </script>
-
 
 </body>
 </html>

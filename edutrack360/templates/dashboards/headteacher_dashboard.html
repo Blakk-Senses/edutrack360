@@ -528,7 +528,7 @@
                     const bestSubjects = $(".best-performing-subjects .value").empty();
                     if (data.best_performing_subjects?.length) {
                         data.best_performing_subjects.forEach(item => {
-                            bestSubjects.append(`<li>${item.subject} - ${item.average_score.toFixed(2)}%</li>`);
+                            bestSubjects.append(`<li>${item.subject} (${item.average_score.toFixed(2)}%)</li>`);
                         });
                     } else {
                         bestSubjects.append("<li>No data</li>");
@@ -538,7 +538,7 @@
                     const worstSubjects = $(".weakest-performing-subjects .value").empty();
                     if (data.worst_performing_subjects?.length) {
                         data.worst_performing_subjects.forEach(item => {
-                            worstSubjects.append(`<li>${item.subject} - ${item.average_score.toFixed(2)}%</li>`);
+                            worstSubjects.append(`<li>${item.subject} (${item.average_score.toFixed(2)}%)</li>`);
                         });
                     } else {
                         worstSubjects.append("<li>No data</li>");
@@ -548,7 +548,7 @@
                     const bestClasses = $(".best-performing-classes .value").empty();
                     if (data.best_performing_classes?.length) {
                         data.best_performing_classes.forEach(item => {
-                            bestClasses.append(`<li>${item.class_name} - ${item.average_score.toFixed(2)}%</li>`);
+                            bestClasses.append(`<li>${item.class_name} (${item.average_score.toFixed(2)}%)</li>`);
                         });
                     } else {
                         bestClasses.append("<li>No data</li>");

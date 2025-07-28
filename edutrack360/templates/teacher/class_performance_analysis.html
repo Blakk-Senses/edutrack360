@@ -5,7 +5,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Class Performance Analysis</title>
+    <title>Subject Performance Analysis</title>
     <link rel="icon" type="image/png" href="{% static 'edu favicon.png' %}">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
@@ -108,7 +108,16 @@
             <div class="card-body">
                 <h3 class="card-title mb-4 text-secondary">Class Performance Analysis</h3>
                 <form method="get" class="row g-3 align-items-end">
-                    <div class="col-md-5">
+                    <div class="col-md-3">
+                        <label class="form-label fw-semibold">Class</label>
+                        <select name="class_id" class="form-select">
+                            <option value="all" {% if selected_class_id == "all" %}selected{% endif %}>All Classes</option>
+                            {% for cls in assigned_classes %}
+                                <option value="{{ cls.id }}" {% if cls.id|stringformat:"s" == selected_class_id %}selected{% endif %}>{{ cls.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-4">
                         <label class="form-label fw-semibold">Academic Year</label>
                         <select name="academic_year" class="form-select">
                             {% for year in academic_years %}
@@ -116,7 +125,7 @@
                             {% endfor %}
                         </select>
                     </div>
-                    <div class="col-md-5">
+                    <div class="col-md-3">
                         <label class="form-label fw-semibold">Term</label>
                         <select name="term" class="form-select">
                             {% for term in terms %}
@@ -126,10 +135,11 @@
                     </div>
                     <div class="col-md-2">
                         <button class="btn btn-outline-primary w-100">
-                            <i class="bi bi-filter"></i> Filter
+                            <i class="bi bi-filter">Filter</i>
                         </button>
                     </div>
                 </form>
+
             </div>
         </div>
     
@@ -172,28 +182,27 @@
         </div>
 
         <div class="row mb-4">
-            <!-- Doughnut Chart Column -->
+            <!-- Doughnut Chart -->
             <div class="col-md-6 mb-4 mb-md-0">
                 <div class="card shadow-sm border-0 h-100">
                     <div class="card-body">
-                        <h5 class="card-title text-secondary">Score Distribution (Pie)</h5>
+                        <h5 class="card-title text-secondary">Subject Score Distribution</h5>
                         <canvas id="scorePieChart" height="250"></canvas>
                     </div>
                 </div>
             </div>
-        
-            <!-- 🔥 Bar Chart Column -->
+
+            <!-- Bar Chart -->
             <div class="col-md-6">
                 <div class="card shadow-sm border-0 h-100">
                     <div class="card-body">
-                        <h5 class="card-title text-secondary">Class Performance Bar Chart</h5>
-                        <canvas id="heatmapChart" height="250"></canvas>
+                        <h5 class="card-title text-secondary">Subject Averages</h5>
+                        <canvas id="barChart" height="250"></canvas>
                     </div>
                 </div>
             </div>
         </div>
-                
-    
+
         <!-- 📈 Termly Performance Trend -->
         <div class="card shadow-sm border-0 mb-5">
             <div class="card-body">
@@ -252,156 +261,163 @@
     
         <!-- ⬇️ PDF Download -->
         <div class="shadow-sm border rounded px-4 py-3 mt-4">
-            <a href="{% url 'teacher:download_class_performance_pdf' %}?academic_year={{ selected_year }}&term={{ selected_term }}"
+            <a href="{% url 'teacher:download_class_performance_pdf' %}?class_id={{ selected_class_id }}&academic_year={{ selected_year }}&term={{ selected_term }}"
             class="btn btn-outline-primary w-100">
-                ⬇️ Download PDF Report
+                Download PDF Report
             </a>
+
         </div>
 
     </div>
     
-    <!-- 🔗 Charts -->
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <script>
-        document.addEventListener("DOMContentLoaded", () => {
-            const termChartData = JSON.parse(document.getElementById("term-chart-data")?.textContent || "null");
-            const yearChartData = JSON.parse(document.getElementById("year-chart-data")?.textContent || "null");
-    
-            // === Term Line Chart ===
-            const termCtx = document.getElementById('termLineChart')?.getContext('2d');
-            if (termCtx && termChartData) {
-                new Chart(termCtx, {
-                    type: 'line',
-                    data: {
-                        labels: termChartData.labels,
-                        datasets: [{
-                            label: 'Class Average',
-                            data: termChartData.data,
-                            borderColor: '#0d6efd',
-                            backgroundColor: 'rgba(13,110,253,0.2)',
-                            tension: 0.3,
-                            fill: true
-                        }]
-                    },
-                    options: {
-                        responsive: true,
-                        plugins: { legend: { display: false }},
-                        scales: {
-                            y: { beginAtZero: true, ticks: { precision: 0 } }
-                        }
-                    }
-                });
-            }
-    
-            // === Doughnut Chart (Score Distribution) ===
-            const doughnutCtx = document.getElementById('scorePieChart').getContext('2d');
-            new Chart(doughnutCtx, {
-                type: 'doughnut',
-                data: {
-                    labels: ['90-100', '80-89', '70-79', '60-69', '55-59', '50-54', '45-49', '40-44', '0-39'],
-                    datasets: [{
-                        data: [
-                            {{ bucket_90_100 }},
-                            {{ bucket_80_89 }},
-                            {{ bucket_70_79 }},
-                            {{ bucket_60_69 }},
-                            {{ bucket_55_59 }},
-                            {{ bucket_50_54 }},
-                            {{ bucket_45_49 }},
-                            {{ bucket_40_44 }},
-                            {{ bucket_0_39 }}
-                        ],
-                        backgroundColor: [
-                            '#146c43', '#28a745', '#51cf66', '#a9e34b', 
-                            '#ffd43b', '#ffa94d', '#ff922b', '#fa5252', '#e03131'
-                        ],
-                        borderWidth: 1
-                    }]
-                },
-                options: {
-                    plugins: {
-                        legend: { position: 'right' },
-                        tooltip: { enabled: true }
-                    }
+<!-- 🔗 Charts -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+    const termChartData = JSON.parse(document.getElementById("term-chart-data")?.textContent || "null");
+    const yearChartData = JSON.parse(document.getElementById("year-chart-data")?.textContent || "null");
+
+    // === Term Line Chart ===
+    const termCtx = document.getElementById('termLineChart')?.getContext('2d');
+    if (termCtx && termChartData?.labels?.length && termChartData?.data?.length) {
+        new Chart(termCtx, {
+            type: 'line',
+            data: {
+                labels: termChartData.labels,
+                datasets: [{
+                    label: 'Class Average',
+                    data: termChartData.data,
+                    borderColor: '#0d6efd',
+                    backgroundColor: 'rgba(13,110,253,0.2)',
+                    tension: 0.3,
+                    fill: true
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: { legend: { display: false }},
+                scales: {
+                    y: { beginAtZero: true, ticks: { precision: 0 } }
                 }
-            });
-    
-            // === Bar Chart (Replaces Heatmap) ===
-            const heatmapCtx = document.getElementById('heatmapChart').getContext('2d');
-            const heatmapLabels = [
-                {% for entry in heatmap_data %}
-                    "{{ entry.name }}",
-                {% endfor %}
-            ];
-            const heatmapValues = [
-                {% for entry in heatmap_data %}
-                    {{ entry.mark }},
-                {% endfor %}
-            ];
-    
-            new Chart(heatmapCtx, {
-                type: 'bar',
-                data: {
-                    labels: heatmapLabels,
-                    datasets: [{
-                        label: 'Average Score',
-                        data: heatmapValues,
-                        backgroundColor: heatmapValues.map(val => {
-                            if (val >= 90) return '#146c43';
-                            if (val >= 80) return '#28a745';
-                            if (val >= 70) return '#51cf66';
-                            if (val >= 60) return '#a9e34b';
-                            if (val >= 55) return '#ffd43b';
-                            if (val >= 50) return '#ffa94d';
-                            if (val >= 45) return '#ff922b';
-                            if (val >= 40) return '#fa5252';
-                            return '#e03131';
-                        }),
-                        borderRadius: 4,
-                        borderSkipped: false
-                    }]
-                },
-                options: {
-                    indexAxis: 'y',
-                    scales: {
-                        x: { beginAtZero: true, max: 100 }
-                    },
-                    plugins: {
-                        tooltip: { enabled: true },
-                        legend: { display: false }
-                    }
-                }
-            });
-    
-            // === Year Line Chart ===
-            const yearCtx = document.getElementById('yearLineChart')?.getContext('2d');
-            if (yearCtx && yearChartData) {
-                new Chart(yearCtx, {
-                    type: 'line',
-                    data: {
-                        labels: yearChartData.labels,
-                        datasets: [{
-                            label: 'Class Average',
-                            data: yearChartData.data,
-                            borderColor: '#198754',
-                            backgroundColor: 'rgba(25,135,84,0.2)',
-                            tension: 0.3,
-                            fill: true
-                        }]
-                    },
-                    options: {
-                        responsive: true,
-                        plugins: { legend: { display: false }},
-                        scales: {
-                            y: { beginAtZero: true, ticks: { precision: 0 } }
-                        }
-                    }
-                });
             }
         });
-    </script>
-    
-    
-    
+    }
+
+    // === Doughnut Chart (Subject Average Buckets with % Labels) ===
+    const doughnutCtx = document.getElementById('scorePieChart')?.getContext('2d');
+    if (doughnutCtx) {
+        const doughnutData = [
+            {{ bucket_90_100|default:0 }},
+            {{ bucket_80_89|default:0 }},
+            {{ bucket_70_79|default:0 }},
+            {{ bucket_60_69|default:0 }},
+            {{ bucket_55_59|default:0 }},
+            {{ bucket_50_54|default:0 }},
+            {{ bucket_45_49|default:0 }},
+            {{ bucket_40_44|default:0 }},
+            {{ bucket_0_39|default:0 }}
+        ];
+        const doughnutLabels = ['90-100', '80-89', '70-79', '60-69', '55-59', '50-54', '45-49', '40-44', '0-39'];
+        const total = doughnutData.reduce((sum, val) => sum + val, 0);
+
+        new Chart(doughnutCtx, {
+            type: 'doughnut',
+            data: {
+                labels: doughnutLabels,
+                datasets: [{
+                    data: doughnutData,
+                    backgroundColor: [
+                        '#146c43', '#28a745', '#51cf66', '#a9e34b',
+                        '#ffd43b', '#ffa94d', '#ff922b', '#fa5252', '#e03131'
+                    ],
+                    borderWidth: 1
+                }]
+            },
+            options: {
+                plugins: {
+                    legend: { position: 'right' },
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                const val = context.parsed;
+                                const percent = total ? ((val / total) * 100).toFixed(1) : 0;
+                                return `${context.label}: ${val} (${percent}%)`;
+                            }
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    const barCtx = document.getElementById('barChart')?.getContext('2d');
+    if (barCtx) {
+        const labels = [
+            {% for subject in subjects %}
+                "{{ subject }}",
+            {% endfor %}
+        ];
+        const data = [
+            {% for subject in subjects %}
+                {{ class_average_row.marks|get_item:subject|default:"0" }},
+            {% endfor %}
+        ];
+        new Chart(barCtx, {
+            type: 'bar',
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: 'Subject Average',
+                    data: data,
+                    backgroundColor: '#0d6efd',
+                    borderRadius: 6,
+                    borderSkipped: false
+                }]
+            },
+            options: {
+                indexAxis: 'y',  // 👈 Makes it horizontal
+                responsive: true,
+                scales: {
+                    x: { beginAtZero: true, max: 100, ticks: { precision: 0 } },
+                    y: { ticks: { autoSkip: false } }
+                },
+                plugins: {
+                    legend: { display: false },
+                    tooltip: { enabled: true }
+                }
+            }
+        });
+    }
+
+    // === Year Line Chart ===
+    const yearCtx = document.getElementById('yearLineChart')?.getContext('2d');
+    if (yearCtx && yearChartData?.labels?.length && yearChartData?.data?.length) {
+        new Chart(yearCtx, {
+            type: 'line',
+            data: {
+                labels: yearChartData.labels,
+                datasets: [{
+                    label: 'Class Average',
+                    data: yearChartData.data,
+                    borderColor: '#198754',
+                    backgroundColor: 'rgba(25,135,84,0.2)',
+                    tension: 0.3,
+                    fill: true
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: { legend: { display: false }},
+                scales: {
+                    y: { beginAtZero: true, ticks: { precision: 0 } }
+                }
+            }
+        });
+    }
+});
+</script>
+
+
 </body>
 </html>

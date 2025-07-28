@@ -107,9 +107,10 @@
             {% endif %}
 
             {% csrf_token %}
+
             <!-- Filters -->
-            <div class="row g-3 mb-4 align-items-end">
-                <div class="col-md-6">
+            <div class="row g-2 mb-4 align-items-end">
+                <div class="col-md-4">
                     <label for="yearFilter" class="form-label">Academic Year</label>
                     <select id="yearFilter" class="form-control">
                         {% for year in academic_years %}
@@ -117,11 +118,19 @@
                         {% endfor %}
                     </select>
                 </div>
-                <div class="col-md-6">
+                <div class="col-md-4">
                     <label for="termFilter" class="form-label">Term</label>
                     <select id="termFilter" class="form-control">
                         {% for t in terms %}
                             <option value="{{ t }}" {% if t == selected_term %}selected{% endif %}>{{ t }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label for="classFilter" class="form-label">Class</label>
+                    <select id="classFilter" class="form-control">
+                        {% for cls in available_classes %}
+                            <option value="{{ cls.id }}" {% if cls.id == selected_class_id %}selected{% endif %}>{{ cls.name }}</option>
                         {% endfor %}
                     </select>
                 </div>
@@ -236,20 +245,15 @@
                 </div>
                 <div class="d-flex gap-2 px-3 pb-3">
                     <div class="d-flex gap-2 px-3 pb-3">
-                        <div class="d-flex justify-content-center gap-2 px-3 pb-3">
-                            <div class="d-flex justify-content-center gap-3 px-3 pb-3">
-                                <button type="button" class="btn custom-btn rounded-pill px-4" data-bs-dismiss="modal">
-                                    Cancel
-                                </button>
-                                <button type="button" class="btn custom-btn danger-btn rounded-pill px-4" id="confirmLogout">
-                                    Logout
-                                </button>
-                            </div>
-                            
+                        <div class="d-flex justify-content-center gap-3 px-3 pb-3 flex-nowrap">
+                            <button type="button" class="btn custom-btn rounded-pill px-4" data-bs-dismiss="modal">
+                                Cancel
+                            </button>
+                            <button type="button" class="btn custom-btn danger-btn rounded-pill px-4" id="confirmLogout">
+                                Logout
+                            </button>
                         </div>
-                        
                     </div>
-                    
                 </div>                
             </div>
         </div>
@@ -260,224 +264,225 @@
     <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script>
-    // ✅ CSRF Setup
-    $(function () {
-        const csrftoken = $('input[name="csrfmiddlewaretoken"]').val();
+        // ✅ CSRF Setup
+        $(function () {
+            const csrftoken = $('input[name="csrfmiddlewaretoken"]').val();
 
-        $.ajaxSetup({
-            beforeSend: function (xhr, settings) {
-                if (!/^(GET|HEAD|OPTIONS|TRACE)$/i.test(settings.type) && !this.crossDomain) {
-                    xhr.setRequestHeader("X-CSRFToken", csrftoken); // ✅ Correct name
+            $.ajaxSetup({
+                beforeSend: function (xhr, settings) {
+                    if (!/^(GET|HEAD|OPTIONS|TRACE)$/i.test(settings.type) && !this.crossDomain) {
+                        xhr.setRequestHeader("X-CSRFToken", csrftoken); // ✅ Correct name
+                    }
+                }
+            });
+
+            // 🔄 Load on page load
+            fetchClassTeacherDashboardData();
+            loadClockStatus();
+        });
+
+        // ✅ Utility functions
+        function formatPercent(value) {
+            return value !== null && !isNaN(value) ? parseFloat(value).toFixed(2) + "%" : "N/A";
+        }
+
+        function getAcademicData() {
+            return {
+                academic_year: $('#yearFilter').val(),
+                term: $('#termFilter').val(),
+                class_id: $('#classFilter').val()
+            };
+        }
+
+        function updateTrendChart(trendData) {
+            const labels = trendData.map(e => e.subject__name || e.subject);
+            const scores = trendData.map(e => e.avg_mark);
+            trendChart.data.labels = labels;
+            trendChart.data.datasets[0].data = scores;
+            trendChart.update();
+        }
+
+        function updateStatusMessages(data, type) {
+            const timeFormatted = data.time ? ` at ${data.time}` : '';
+            if (type === 'in') {
+                $('#clockInStatus').text((data.message || '') + timeFormatted);
+            } else {
+                $('#clockOutStatus').text((data.message || '') + timeFormatted);
+            }
+        }
+
+        function loadClockStatus() {
+            $.get("/school/today-clock-status/", function (data) {
+                if (data.clock_in) {
+                    $('#clockInStatus').text(`Already clocked in at ${data.clock_in}`);
+                    $('#clockInBtn').prop('disabled', true).addClass('btn-secondary').removeClass('btn-primary');
+                } else {
+                    $('#clockInStatus').text("Not clocked in yet.");
+                    $('#clockInBtn').prop('disabled', false).addClass('btn-primary').removeClass('btn-secondary');
+                }
+
+                if (data.clock_out) {
+                    $('#clockOutStatus').text(`Clocked out at ${data.clock_out}`);
+                    $('#clockOutBtn').prop('disabled', true).addClass('btn-secondary').removeClass('btn-danger');
+                } else {
+                    $('#clockOutStatus').text("Not clocked out yet.");
+                    $('#clockOutBtn').prop('disabled', false).addClass('btn-danger').removeClass('btn-secondary');
+                }
+            });
+        }
+
+        function fetchClassTeacherDashboardData() {
+            const { academic_year, term, class_id } = getAcademicData();
+
+            $.ajax({
+                url: "{% url 'dashboards:class_teacher_dashboard' %}",
+                data: { academic_year, term, class_id },
+                headers: { "X-Requested-With": "XMLHttpRequest" },
+                success: function (data) {
+                    $(".total-students-assessed .value").text(data.total_students_assessed || 0);
+                    $(".average-class-performance .value").text(formatPercent(data.average_class_performance));
+
+                    // Best Students
+                    let bestHtml = data.best_students.length
+                        ? data.best_students.map(s => `<li>${s.name} (${formatPercent(s.mark)})</li>`).join("")
+                        : "<li>No data available</li>";
+                    $(".best-performing-students .value").html(bestHtml);
+
+                    // Weakest Students
+                    let weakHtml = data.weakest_students.length
+                        ? data.weakest_students.map(s => `<li>${s.name} (${formatPercent(s.mark)})</li>`).join("")
+                        : "<li>No data available</li>";
+                    $(".weakest-performing-students .value").html(weakHtml);
+
+                    // Top Subject
+                    $(".top-performing-subject .value").text(
+                        data.top_performing_subject
+                            ? `${data.top_performing_subject.subject__name} (${formatPercent(data.top_performing_subject.avg_mark)})`
+                            : "N/A"
+                    );
+
+                    // Bottom Subject
+                    $(".bottom-performing-subject .value").text(
+                        data.bottom_performing_subject
+                            ? `${data.bottom_performing_subject.subject__name} (${formatPercent(data.bottom_performing_subject.avg_mark)})`
+                            : "N/A"
+                    );
+
+                    updateTrendChart(data.performance_trends);
+                }
+            });
+        }
+
+        const ctx = document.getElementById("performanceTrendsChart").getContext("2d");
+        const trendChart = new Chart(ctx, {
+            type: "line",
+            data: {
+                labels: [],
+                datasets: [{
+                    label: "Average Score by Subject",
+                    data: [],
+                    borderColor: "blue",
+                    backgroundColor: "rgba(0, 0, 255, 0.1)",
+                    tension: 0.3,
+                    fill: true,
+                    pointRadius: 5,
+                    pointHoverRadius: 7
+                }]
+            },
+            options: {
+                responsive: true,
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        max: 100,
+                        title: {
+                            display: true,
+                            text: 'Average Score (%)'
+                        }
+                    },
+                    x: {
+                        title: {
+                            display: true,
+                            text: 'Subjects'
+                        }
+                    }
                 }
             }
         });
 
+        // Clock In
+        $('#clockInBtn').click(function (e) {
+            e.preventDefault();
 
-        // 🔄 Load on page load
-        fetchClassTeacherDashboardData();
-        loadClockStatus();
-    });
-
-    // ✅ Utility functions
-    function formatPercent(value) {
-        return value !== null && !isNaN(value) ? parseFloat(value).toFixed(2) + "%" : "N/A";
-    }
-
-    function getAcademicData() {
-        return {
-            academic_year: $('#yearFilter').val(),
-            term: $('#termFilter').val()
-        };
-    }
-
-    function updateTrendChart(trendData) {
-        const labels = trendData.map(e => e.subject__name || e.subject);
-        const scores = trendData.map(e => e.avg_mark);
-        trendChart.data.labels = labels;
-        trendChart.data.datasets[0].data = scores;
-        trendChart.update();
-    }
-
-    function updateStatusMessages(data, type) {
-        const timeFormatted = data.time ? ` at ${data.time}` : '';
-        if (type === 'in') {
-            $('#clockInStatus').text((data.message || '') + timeFormatted);
-        } else {
-            $('#clockOutStatus').text((data.message || '') + timeFormatted);
-        }
-    }
-
-    function loadClockStatus() {
-        $.get("/school/today-clock-status/", function (data) {
-            if (data.clock_in) {
-                $('#clockInStatus').text(`Already clocked in at ${data.clock_in}`);
-                $('#clockInBtn').prop('disabled', true).addClass('btn-secondary').removeClass('btn-primary');
-            } else {
-                $('#clockInStatus').text("Not clocked in yet.");
-                $('#clockInBtn').prop('disabled', false).addClass('btn-primary').removeClass('btn-secondary');
+            const today = new Date();
+            const day = today.getDay();
+            if (day === 0 || day === 6) {
+                updateStatusMessages({ message: "Clock-in is only allowed on weekdays." }, 'in');
+                return;
             }
 
-            if (data.clock_out) {
-                $('#clockOutStatus').text(`Clocked out at ${data.clock_out}`);
-                $('#clockOutBtn').prop('disabled', true).addClass('btn-secondary').removeClass('btn-danger');
-            } else {
-                $('#clockOutStatus').text("Not clocked out yet.");
-                $('#clockOutBtn').prop('disabled', false).addClass('btn-danger').removeClass('btn-secondary');
+            const now = today.getHours() * 60 + today.getMinutes();
+            const start = 6 * 60;
+            const end = 15 * 60;
+            if (now < start || now > end) {
+                updateStatusMessages({ message: "Clock-in allowed only between 6:00 AM and 3:00 PM." }, 'in');
+                return;
             }
-        });
-    }
 
-    function fetchClassTeacherDashboardData() {
-        const { academic_year, term } = getAcademicData();
-
-        $.ajax({
-            url: "{% url 'dashboards:class_teacher_dashboard' %}",
-            data: { academic_year, term },
-            headers: { "X-Requested-With": "XMLHttpRequest" },
-            success: function (data) {
-                $(".total-students-assessed .value").text(data.total_students_assessed || 0);
-                $(".average-class-performance .value").text(formatPercent(data.average_class_performance));
-
-                // Best Students
-                let bestHtml = data.best_students.length
-                    ? data.best_students.map(s => `<li>${s.name} (${formatPercent(s.mark)})</li>`).join("")
-                    : "<li>No data available</li>";
-                $(".best-performing-students .value").html(bestHtml);
-
-                // Weakest Students
-                let weakHtml = data.weakest_students.length
-                    ? data.weakest_students.map(s => `<li>${s.name} (${formatPercent(s.mark)})</li>`).join("")
-                    : "<li>No data available</li>";
-                $(".weakest-performing-students .value").html(weakHtml);
-
-                // Top Subject
-                $(".top-performing-subject .value").text(
-                    data.top_performing_subject
-                        ? `${data.top_performing_subject.subject__name} (${formatPercent(data.top_performing_subject.avg_mark)})`
-                        : "N/A"
-                );
-
-                // Bottom Subject
-                $(".bottom-performing-subject .value").text(
-                    data.bottom_performing_subject
-                        ? `${data.bottom_performing_subject.subject__name} (${formatPercent(data.bottom_performing_subject.avg_mark)})`
-                        : "N/A"
-                );
-
-                updateTrendChart(data.performance_trends);
-            }
-        });
-    }
-
-    const ctx = document.getElementById("performanceTrendsChart").getContext("2d");
-    const trendChart = new Chart(ctx, {
-        type: "line",
-        data: {
-            labels: [],
-            datasets: [{
-                label: "Average Score by Subject",
-                data: [],
-                borderColor: "blue",
-                backgroundColor: "rgba(0, 0, 255, 0.1)",
-                tension: 0.3,
-                fill: true,
-                pointRadius: 5,
-                pointHoverRadius: 7
-            }]
-        },
-        options: {
-            responsive: true,
-            scales: {
-                y: {
-                    beginAtZero: true,
-                    max: 100,
-                    title: {
-                        display: true,
-                        text: 'Average Score (%)'
-                    }
+            const { academic_year, term, class_id } = getAcademicData();
+            $.ajax({
+                type: 'POST',
+                url: '/school/clock-in/',
+                data: { academic_year, term, class_id },
+                success: function (response) {
+                    updateStatusMessages(response, 'in');
+                    $('#clockInBtn').prop('disabled', true).addClass('btn-secondary').removeClass('btn-primary');
                 },
-                x: {
-                    title: {
-                        display: true,
-                        text: 'Subjects'
-                    }
+                error: function (xhr) {
+                    const res = xhr.responseJSON || {};
+                    updateStatusMessages({ message: res.error || 'Clock-in failed.' }, 'in');
                 }
-            }
-        }
-    });
-
-    // Clock In
-    $('#clockInBtn').click(function (e) {
-        e.preventDefault();
-
-        const today = new Date();
-        const day = today.getDay();
-        if (day === 0 || day === 6) {
-            updateStatusMessages({ message: "Clock-in is only allowed on weekdays." }, 'in');
-            return;
-        }
-
-        const now = today.getHours() * 60 + today.getMinutes();
-        const start = 6 * 60;
-        const end = 15 * 60;
-        if (now < start || now > end) {
-            updateStatusMessages({ message: "Clock-in allowed only between 6:00 AM and 3:00 PM." }, 'in');
-            return;
-        }
-
-        const { academic_year, term } = getAcademicData();
-        $.ajax({
-            type: 'POST',
-            url: '/school/clock-in/',
-            data: { academic_year, term },
-            success: function (response) {
-                updateStatusMessages(response, 'in');
-                $('#clockInBtn').prop('disabled', true).addClass('btn-secondary').removeClass('btn-primary');
-            },
-            error: function (xhr) {
-                const res = xhr.responseJSON || {};
-                updateStatusMessages({ message: res.error || 'Clock-in failed.' }, 'in');
-            }
+            });
         });
-    });
 
-    // Clock Out
-    $('#clockOutBtn').click(function (e) {
-        e.preventDefault();
-        const { academic_year, term } = getAcademicData();
-        $.ajax({
-            type: 'POST',
-            url: '/school/clock-out/',
-            data: { academic_year, term },
-            success: function (response) {
-                updateStatusMessages(response, 'out');
-                $('#clockOutBtn').prop('disabled', true).addClass('btn-secondary').removeClass('btn-danger');
-            },
-            error: function (xhr) {
-                const res = xhr.responseJSON || {};
-                updateStatusMessages({ message: res.error || 'Clock-out failed.' }, 'out');
-            }
+        // Clock Out
+        $('#clockOutBtn').click(function (e) {
+            e.preventDefault();
+            const { academic_year, term, class_id } = getAcademicData();
+            $.ajax({
+                type: 'POST',
+                url: '/school/clock-out/',
+                data: { academic_year, term, class_id },
+                success: function (response) {
+                    updateStatusMessages(response, 'out');
+                    $('#clockOutBtn').prop('disabled', true).addClass('btn-secondary').removeClass('btn-danger');
+                },
+                error: function (xhr) {
+                    const res = xhr.responseJSON || {};
+                    updateStatusMessages({ message: res.error || 'Clock-out failed.' }, 'out');
+                }
+            });
         });
-    });
 
-    // Refresh on filter change
-    $("#yearFilter, #termFilter").on("change", function () {
-        fetchClassTeacherDashboardData();
-        loadClockStatus();
-    });
-// Logout Modal
+        // Refresh on filter change
+        $("#yearFilter, #termFilter, #classFilter").on("change", function () {
+            fetchClassTeacherDashboardData();
+            loadClockStatus();
+        });
+
+        // Logout Modal
         document.addEventListener("DOMContentLoaded", function () {
             const logoutBtn = document.getElementById("logoutBtn");
             const confirmLogout = document.getElementById("confirmLogout");
             const logoutUrl = logoutBtn.getAttribute("data-logout-url");
-    
+
             const logoutModal = new bootstrap.Modal(document.getElementById("logoutModal"));
-    
+
             logoutBtn.addEventListener("click", function (e) {
                 e.preventDefault();
                 logoutModal.show();
             });
-    
+
             confirmLogout.addEventListener("click", function () {
                 window.location.href = logoutUrl;
             });
@@ -500,37 +505,37 @@
         // Close on outside click
         window.addEventListener('click', (e) => {
             if (!e.target.closest('.user-dropdown-wrapper')) {
-            userDropdown.classList.remove('show');
-            userDropdown.classList.add('d-none');
-            clearDropdownActive();
+                userDropdown.classList.remove('show');
+                userDropdown.classList.add('d-none');
+                clearDropdownActive();
             }
         });
 
         // Toggle with keyboard from icon
         userIcon.addEventListener('keydown', (e) => {
             if (e.key === 'Enter' || e.key === 'ArrowDown') {
-            e.preventDefault();
-            userDropdown.classList.add('show');
-            userDropdown.classList.remove('d-none');
-            focusItem(0);
+                e.preventDefault();
+                userDropdown.classList.add('show');
+                userDropdown.classList.remove('d-none');
+                focusItem(0);
             }
         });
 
         // Keyboard nav inside dropdown
         userDropdown.addEventListener('keydown', (e) => {
             if (e.key === 'ArrowDown') {
-            e.preventDefault();
-            focusItem((activeIndex + 1) % dropdownItems.length);
+                e.preventDefault();
+                focusItem((activeIndex + 1) % dropdownItems.length);
             } else if (e.key === 'ArrowUp') {
-            e.preventDefault();
-            focusItem((activeIndex - 1 + dropdownItems.length) % dropdownItems.length);
+                e.preventDefault();
+                focusItem((activeIndex - 1 + dropdownItems.length) % dropdownItems.length);
             } else if (e.key === 'Enter') {
-            e.preventDefault();
-            dropdownItems[activeIndex]?.click();
+                e.preventDefault();
+                dropdownItems[activeIndex]?.click();
             } else if (e.key === 'Escape') {
-            userDropdown.classList.remove('show');
-            userDropdown.classList.add('d-none');
-            clearDropdownActive();
+                userDropdown.classList.remove('show');
+                userDropdown.classList.add('d-none');
+                clearDropdownActive();
             }
         });
 
@@ -545,7 +550,8 @@
         function clearDropdownActive() {
             dropdownItems.forEach(item => item.classList.remove('active'));
         }
-</script>
+    </script>
+
 
 </body>
 </html>

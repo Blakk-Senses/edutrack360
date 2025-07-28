@@ -39,7 +39,7 @@ urlpatterns = [
     path("class-performance/download/", download_class_performance_pdf, name="download_class_performance_pdf"),
 
     path("files/", view_uploaded_files, name="view_uploaded_files"),
-    path("files/<int:year>/<slug:term>/<int:subject_id>/<int:class_id>/delete/", delete_result_file, name="delete_result_file"),
+    path("files/<str:year>/<slug:term>/<int:subject_id>/<int:class_id>/delete/", delete_result_file, name="delete_result_file"),
     path("entry/<int:result_id>/delete/", delete_result_entry, name="delete_result_entry"),
     path("files/<slug:year>/<slug:term>/<int:subject_id>/<int:class_id>/view/", view_result_entries, name="view_result_entries"),
 

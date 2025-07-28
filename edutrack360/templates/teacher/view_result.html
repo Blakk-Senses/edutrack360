@@ -52,13 +52,56 @@
                 height: auto;
             }
         }
-    </style>
+       #flash-message-container {
+    position: fixed;
+    top: 60px; /* Adjust to match navbar height */
+    left: 0;
+    width: 100%;
+    z-index: 1050;
+    padding: 0;
+}
+
+.custom-flash-message {
+    margin: 0;
+    padding: 12px 20px;
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.5;
+    border: none;
+    border-radius: 0;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+    opacity: 1;
+}
+
+.custom-flash-message.success {
+    background-color: #28a745; /* Bootstrap Success Green */
+    color: white;
+}
+
+.custom-flash-message.error {
+    background-color: saddlebrown;
+    color: white;
+}
+
+.custom-flash-message svg {
+    margin-right: 12px;
+    flex-shrink: 0;
+}
+
+
+  </style>
 </head>
 <body>
   <div class="navbar">
     <div class="logo">
             <img src="{% static 'edutrack logo official.png' %}" alt="Edutrack360 Logo" class="logo-img">
     </div>
+    <!-- Place this after the navbar -->
+  <div id="flash-message-container"></div>
+
   </div>
   <div class="container mt-5">
     <h2 class="mb-4">Result Entries for {{ subject.name }} - {{ class_group.name }} ({{ term }} {{ year }})</h2>
@@ -162,9 +205,12 @@
             "X-CSRFToken": getCSRFToken()
           },
           success: function () {
+            const studentName = $(`#result-${deleteTargetId} td:first`).text();
             $("#result-" + deleteTargetId).remove();
             deleteModal.hide();
+            showFlashMessage(`${studentName} result deleted successfully`);
           },
+
           error: function () {
             alert("Failed to delete result.");
           }
@@ -179,6 +225,42 @@
           ?.split("=")[1];
       }
     });
+
+    function showFlashMessage(message, type = 'success') {
+      const container = $("#flash-message-container");
+
+      const icons = {
+        success: `
+          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="white" viewBox="0 0 16 16">
+            <path fill="white" stroke="white" stroke-width="1.5"
+                  d="M8 0a8 8 0 1 0 0 16A8 8 0 0 0 8 0zm3.354 5.354a.75.75 0 0 1 0 1.06l-4.25 4.25a.75.75 0 0 1-1.06 0l-2.25-2.25a.75.75 0 0 1 1.06-1.06L7 8.44l3.824-3.824a.75.75 0 0 1 1.06 0z"/>
+          </svg>
+        `,
+        error: `
+          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="white" viewBox="0 0 16 16">
+            <path fill="white"
+                  d="M8 0a8 8 0 1 0 0 16A8 8 0 0 0 8 0zm3.354 10.646a.5.5 0 0 1-.708.708L8 8.707l-2.646 2.647a.5.5 0 0 1-.708-.708L7.293 8 4.646 5.354a.5.5 0 1 1 .708-.708L8 7.293l2.646-2.647a.5.5 0 0 1 .708.708L8.707 8l2.647 2.646z"/>
+          </svg>
+        `
+      };
+
+      const icon = icons[type] || icons.success;
+
+      const alert = $(`
+        <div class="custom-flash-message ${type}" role="alert">
+          ${icon}
+          <div>${message}</div>
+        </div>
+      `);
+
+      container.html(alert);
+
+      setTimeout(() => {
+        alert.fadeOut(400, () => alert.remove());
+      }, 7000);
+    }
+
+
   </script>
 
 </body>

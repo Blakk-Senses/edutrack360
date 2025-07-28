@@ -52,8 +52,8 @@ ALLOWED_HOSTS = [
     "localhost",
     "testserver",
     "192.168.109.165",
+    '.ngrok.io'
 ]
-
 
 
 # Application definition

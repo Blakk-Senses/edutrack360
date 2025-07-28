@@ -30,7 +30,7 @@ from django.contrib.auth.decorators import login_required, user_passes_test
 import pandas as pd
 from openpyxl import Workbook
 import matplotlib
-matplotlib.use("Agg")
+
 import matplotlib.pyplot as plt
 from matplotlib.backends.backend_agg import FigureCanvasAgg as FigureCanvas
 from reportlab.lib import colors
@@ -54,9 +54,8 @@ from core.forms import TeacherRegistrationForm
 
 logger = logging.getLogger(__name__)
 
-
+matplotlib.use("Agg")
 User = get_user_model()
-
 
 
 @csrf_exempt
@@ -99,42 +98,51 @@ def add_subject_to_department(request):
     return JsonResponse({"error": "Invalid request"}, status=400)
 
 
+
 @login_required
 def assign_teacher_to_subject(request, teacher_id, subject_id):
     user_school = request.user.school
     teacher = get_object_or_404(Teacher, id=teacher_id, school=user_school)
 
-    try:
-        # ✅ Ensure the subject belongs to a department linked to the current school
-        subject = Subject.objects.get(id=subject_id, department__schools=user_school)
-    except Subject.DoesNotExist:
-        return JsonResponse({"error": "Subject is invalid or not linked to your school"}, status=400)
+    # ✅ Safely fetch subject without using .get() on a M2M join
+    subject = get_object_or_404(Subject, id=subject_id)
 
-    # 🚨 Prevent assigning a subject if the teacher is already a class teacher
-    if SubjectTeacher.objects.filter(teacher=teacher, assigned_classes__isnull=False).exists():
+    # ✅ Ensure subject is linked to at least one department in this school
+    if not Department.objects.filter(subjects=subject, schools=user_school).exists():
+        return JsonResponse({"error": "Subject is not linked to your school via department"}, status=400)
+
+    # ✅ Prevent assignment if teacher is already a class teacher
+    if ClassTeacher.objects.filter(teacher=teacher).exists():
         return JsonResponse({"error": "Teacher is already assigned as a class teacher and cannot be a subject teacher."}, status=400)
 
     if request.method == 'POST':
         assigned_class_ids = request.POST.getlist('assigned_class_ids')
 
-        # ✅ Fetch only classes from user's school
+        # ✅ Filter assigned classes within the teacher's school
         assigned_classes = ClassGroup.objects.filter(id__in=assigned_class_ids, school=user_school)
-
         if not assigned_classes.exists():
             return JsonResponse({"error": "Invalid class selection."}, status=400)
 
-        # ✅ Assign subject to teacher
+        # ✅ Assign the subject to the teacher's M2M assigned_subjects
         teacher.assigned_subjects.add(subject)
 
-        # ✅ Create or update SubjectTeacher link
-        subject_teacher, _ = SubjectTeacher.objects.get_or_create(teacher=teacher, subject=subject)
+        # ✅ Create or update SubjectTeacher record
+        subject_teacher, created = SubjectTeacher.objects.get_or_create(
+            teacher=teacher,
+            subject=subject,
+            defaults={'managed_by': request.user if request.user.role == 'headteacher' else None}
+        )
         subject_teacher.assigned_classes.set(assigned_classes)
+
+        # ✅ Set managed_by if not already set and user is headteacher
+        if subject_teacher.managed_by is None and request.user.role == 'headteacher':
+            subject_teacher.managed_by = request.user
+
         subject_teacher.save()
 
-        return JsonResponse({"message": "Subject and class assigned successfully!"})
+        return JsonResponse({"message": "Subject and classes assigned successfully!"})
 
-    return JsonResponse({"error": "Invalid request"}, status=400)
-
+    return JsonResponse({"error": "Invalid request method"}, status=400)
 
 
 
@@ -383,7 +391,6 @@ def get_classes_by_department(request):
     except Department.DoesNotExist:
         return JsonResponse({"error": "Invalid department selection"}, status=400)
 
-    
 
 @login_required
 def get_teacher_classes(request):
@@ -416,7 +423,6 @@ def teacher_management(request):
     return render(request, 'school/teacher_management.html', {
         'departments': departments
     })
-
 
 
 @login_required
@@ -475,9 +481,6 @@ def manual_upload(request):
 
     return JsonResponse({"success": True, "message": "Teacher registered successfully!"})
 
-
-
-
 @login_required
 def bulk_upload_teachers(request):
     """Handles bulk teacher upload via CSV or Excel, ensuring validation."""
@@ -514,7 +517,6 @@ def bulk_upload_teachers(request):
     return JsonResponse({"success": False, "error": "Invalid request"}, status=400)
 
 
-
 def is_valid_file_type(file_extension):
     """Check if the uploaded file is of a valid type."""
     return file_extension in [".csv", ".xls", ".xlsx"]
@@ -529,8 +531,6 @@ def load_file(file_extension, file_path):
     except Exception as e:
         logger.error(f"Error loading file: {str(e)}")
         return None
-
-
 
 def process_bulk_teachers(df, user):
     """Process and create teacher records from the DataFrame."""
@@ -585,8 +585,6 @@ def process_bulk_teachers(df, user):
 
     return teachers_created, skipped_entries
 
-
-
 def validate_teacher_row(staff_id, email, phone_number, password1, password2, row_num):
     """Validate a single row of teacher data."""
     if not all([staff_id, email, phone_number, password1, password2]):
@@ -626,7 +624,6 @@ def create_teacher_user(row, user):
         district=user.district
     )
 
-
 def download_teacher_template(request, file_format):
     """Generate teacher upload template."""
     headers = ["staff_id", "license_number", "first_name", "last_name", "email", "phone_number", "password1", "password2"]
@@ -653,7 +650,6 @@ def download_teacher_template(request, file_format):
 
     else:
         return HttpResponse("Invalid file format", status=400)
-
 
 @login_required
 def get_available_terms(request):
@@ -690,15 +686,12 @@ def get_departments(request):
     
 
 #-------------- PERFORMANCE ANALYSIS -------------------
-
-
 def school_performance_analysis(request):
     context = get_school_performance_context(request)
     return render(request, 'school/school_performance_analysis.html', context)
 
 def get_school_performance_context(request):
     """Generates school-wide performance analysis including departmental class performance."""
-    print("🔍 Starting school performance context generation...")
 
     # Load filters
     filter_options = json.loads(get_available_terms(request).content)
@@ -716,7 +709,6 @@ def get_school_performance_context(request):
         return redirect("homepage")
 
     school = user.school
-    print("📥 Filters applied - Academic Year:", academic_year, "| Term:", selected_term)
 
     selected_marks = StudentMark.objects.filter(
         academic_year=academic_year,
@@ -724,20 +716,30 @@ def get_school_performance_context(request):
         student__school=school
     ).select_related("subject", "student__class_group", "student")
 
-    print("🧾 Total marks fetched:", selected_marks.count())
-
-    # ➕ Build Department → Subject → Class → [Marks]
+    # Build Department → Subject → Class → [Marks]
     dept_structure = defaultdict(lambda: defaultdict(lambda: defaultdict(list)))
+
+    department_class_map = {
+        dept.name: set(
+            ClassGroup.objects.filter(department=dept, school=school).values_list("name", flat=True)
+        )
+        for dept in Department.objects.filter(schools=school)
+    }
 
     for mark in selected_marks:
         subject = mark.subject
         subject_name = subject.name
         class_name = mark.student.class_group.name
+
         for dept in subject.department.all():
             dept_name = dept.name
+
+            if class_name not in department_class_map.get(dept_name, set()):
+                continue
+
             dept_structure[dept_name][subject_name][class_name].append(float(mark.mark))
 
-    # ✅ Fixed: Store each department inside the loop
+    # Fixed: Store each department inside the loop
     departments = {}
     subject_averages = {}
     for dept_name, subjects in dept_structure.items():
@@ -760,9 +762,7 @@ def get_school_performance_context(request):
         }
         subject_averages[dept_name] = averages
 
-    print("🏫 Departmental class performance computed.")
-
-    # 📚 Subject-wide averages (for bucket analysis)
+    # Subject-wide averages (for bucket analysis)
     subject_marks = defaultdict(list)
     for mark in selected_marks:
         subject_marks[mark.subject.name].append(float(mark.mark))
@@ -772,7 +772,7 @@ def get_school_performance_context(request):
         for subject, marks in subject_marks.items()
     }
 
-    # 🎯 Score buckets
+    # Score buckets
     all_scores = [score for scores in subject_marks.values() for score in scores]
     score_buckets = {
         "90-100": sum(1 for s in all_scores if 90 <= s <= 100),
@@ -786,7 +786,7 @@ def get_school_performance_context(request):
         "0-39": sum(1 for s in all_scores if s < 40),
     }
 
-    # 📈 Term & Academic Trend
+    # Term & Academic Trend
     base_year = int(academic_year.split("/")[0])
     prev_1 = f"{base_year - 1}/{base_year}"
     prev_2 = f"{base_year - 2}/{base_year - 1}"
@@ -830,8 +830,6 @@ def get_school_performance_context(request):
     term_values = [float(val) if isinstance(val, (int, float)) else None for val in list(term_trend.values())[1:]]
     year_labels = list(academic_trend.keys())[1:]
     year_values = [float(val) if isinstance(val, (int, float)) else None for val in list(academic_trend.values())[1:]]
-
-    print("✅ Finished generating full context.")
 
     return {
         "subjects": subjects,
@@ -1011,8 +1009,6 @@ def download_school_performance_pdf(request):
 
 
 #------------------- Submit Results -----------------------
-
-
 @login_required
 @user_passes_test(lambda u: u.role == "headteacher")
 def headteacher_result_overview(request):
@@ -1157,7 +1153,6 @@ def submit_result(request):
             is_read=False  
         )
 
-    # ✅ Return success response
     return JsonResponse({"success": "Results submitted successfully"}, status=200)
 
 @require_POST
@@ -1244,11 +1239,9 @@ def clock_in(request):
     today = timezone.localdate()
     now = localtime()
 
-    # ✅ Weekday restriction
-    if today.weekday() >= 5:  # 5=Saturday, 6=Sunday
+    if today.weekday() >= 5: 
         return JsonResponse({'error': 'Clock-in is only allowed on weekdays.'}, status=400)
 
-    # ✅ Time restriction (6:00 AM to 3:00 PM)
     if not (time(6, 0) <= now.time() < time(15, 0)):
         return JsonResponse({'error': 'Clock-in allowed only between 6:00AM and 3:00PM.'}, status=400)
 
@@ -1267,7 +1260,7 @@ def clock_in(request):
         attendance.check_in_time = now
         attendance.save()
 
-    # ✅ Notify Headteacher only if it's a teacher clocking in
+
     if user.role == 'teacher' and profile.school and profile.school.headteacher:
         Notification.objects.create(
             sender=user,

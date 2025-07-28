@@ -11,7 +11,7 @@ import pandas as pd
 from openpyxl import Workbook
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
-from reportlab.lib.styles import getSampleStyleSheet
+from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.platypus import (
     SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer,
 )
@@ -43,14 +43,11 @@ User = get_user_model()
 def settings(request):
     return render(request, 'teacher/settings.html')
 
-
-
 # Helper function for error handling
 def error_response(message, status=400):
     return JsonResponse({"error": message}, status=status)
 
 #---------------- API ENDPOINTS ----------------------
-
 @login_required
 def get_departments(request):
     """Fetch all departments belonging to the logged-in user's school."""
@@ -155,7 +152,6 @@ def get_subject_performance_context(request):
     term_keys = [f"{t} ({y})" for t, y in term_sequence]
 
     teacher = request.user.teacher_profile
-    print(f"Teacher ID: {teacher.id}")
 
     subject_teachings = SubjectTeacher.objects.filter(
         teacher=teacher
@@ -173,11 +169,6 @@ def get_subject_performance_context(request):
                 assigned_classes.add(class_group.id)
                 assigned_subject_ids.add(st.subject.id)
                 assigned_subjects.add(st.subject.name)
-
-    # Debugging output: print the assigned subjects and classes
-    print("Assigned subjects:", assigned_subjects)
-    print("Assigned subject IDs:", assigned_subject_ids)
-    print("Assigned classes:", assigned_classes)
 
     # Handle subject selection
     if selected_subject != "all":
@@ -205,10 +196,6 @@ def get_subject_performance_context(request):
         except ValueError:
             pass
 
-    # Debugging output for selected subject and class
-    print(f"Selected subject: {selected_subject}")
-    print("Selected subject ID:", assigned_subject_ids)
-    print(f"Selected class: {selected_class}")
     
     if not assigned_subjects or not assigned_classes:
         return render(request, "teacher/subject_performance_analysis.html", {
@@ -231,13 +218,11 @@ def get_subject_performance_context(request):
         student__school_id=teacher.school.id
     ).select_related("student", "subject").order_by("student__last_name")
 
-    print(f"Selected marks count: {selected_marks.count()}")
 
     student_rows = []
     class_scores = []
 
     for mark in selected_marks:
-        print(f"Mark: {mark.student.first_name} {mark.student.last_name}, Subject: {mark.subject.name}, Score: {mark.mark}")
         if mark.subject.name != selected_subject:
             continue
         student_name = f"{mark.student.last_name} {mark.student.first_name}"
@@ -261,7 +246,6 @@ def get_subject_performance_context(request):
         student__school_id=teacher.school.id
     ).filter(q_terms).select_related("student", "subject")
 
-    print(f"Trend marks count: {trend_marks.count()}")
 
     term_aggregates = {key: [] for key in term_keys}
     year_aggregates = {year: [] for year in academic_years}
@@ -490,10 +474,13 @@ def download_subject_analysis_pdf(request):
 
 #------------------ CLASS TEACHER -----------------------
 
+from statistics import median, quantiles
+
 def get_class_performance_context(request):
     filter_options = json.loads(get_available_terms(request).content)
     academic_year = request.GET.get("academic_year", "").strip()
     selected_term = request.GET.get("term", "all")
+    selected_class_id = request.GET.get("class_id", "all")
 
     valid_years = [year["name"] for year in filter_options["academic_years"]]
     academic_year = academic_year if academic_year in valid_years else filter_options["selected_academic_year"]
@@ -502,9 +489,10 @@ def get_class_performance_context(request):
     selected_term = selected_term if selected_term in all_terms else "Term 1"
 
     teacher = request.user.teacher_profile
-    class_teacher = ClassTeacher.objects.filter(teacher=teacher).select_related("assigned_class").first()
+    assigned_class_teachers = ClassTeacher.objects.filter(teacher=teacher).select_related("assigned_class")
+    assigned_classes = [ct.assigned_class for ct in assigned_class_teachers]
 
-    if not class_teacher:
+    if not assigned_classes:
         return {
             "student_rows": [],
             "class_average_row": {},
@@ -517,15 +505,25 @@ def get_class_performance_context(request):
             "subjects": [],
             "assigned_classes": [],
             "score_buckets": {},
-            "heatmap_data": [],
+            "box_chart_data": {},
             "term_chart": {},
             "year_chart": {},
         }
 
-    assigned_class = class_teacher.assigned_class
+    # Build class filter
+    if selected_class_id != "all":
+        try:
+            selected_class = next(cls for cls in assigned_classes if str(cls.id) == selected_class_id)
+            target_classes = [selected_class]
+        except StopIteration:
+            selected_class_id = "all"
+            target_classes = assigned_classes
+    else:
+        target_classes = assigned_classes
 
+    # Get student marks
     selected_marks = StudentMark.objects.filter(
-        class_group=assigned_class,
+        class_group__in=target_classes,
         academic_year=academic_year,
         term=selected_term,
         student__school=teacher.school
@@ -544,6 +542,7 @@ def get_class_performance_context(request):
     subjects = sorted(subjects)
     subject_totals = {subject: [] for subject in subjects}
     student_rows = []
+    student_averages = []
 
     for student_data in students.values():
         marks = []
@@ -553,7 +552,10 @@ def get_class_performance_context(request):
             if isinstance(mark, (int, float)):
                 marks.append(mark)
                 subject_totals[subject].append(mark)
-        student_data["avg"] = round(sum(marks) / len(marks), 2) if marks else "-"
+        avg = round(sum(marks) / len(marks), 2) if marks else "-"
+        student_data["avg"] = avg
+        if isinstance(avg, (int, float)):
+            student_averages.append(avg)
         student_rows.append(student_data)
 
     class_average_row = {"name": "Subject Average", "marks": {}}
@@ -584,7 +586,7 @@ def get_class_performance_context(request):
         q_terms |= Q(term=term, academic_year=year)
 
     trend_marks = StudentMark.objects.filter(
-        class_group=assigned_class,
+        class_group__in=target_classes,
         student__school=teacher.school
     ).filter(q_terms).select_related("subject")
 
@@ -598,36 +600,58 @@ def get_class_performance_context(request):
             term_aggregates[key].append(score)
         year_aggregates[mark.academic_year].append(score)
 
+    trend_label = "All Classes" if selected_class_id == "all" else target_classes[0].name
+
     term_trend = {
-        "Class": assigned_class.name,
+        "Class": trend_label,
         **{key: round(sum(v) / len(v), 2) if v else "-" for key, v in term_aggregates.items()}
     }
     academic_trend = {
-        "Class": assigned_class.name,
+        "Class": trend_label,
         **{year: round(sum(v) / len(v), 2) if v else "-" for year, v in year_aggregates.items()}
     }
 
     term_labels = [" ".join(label.split(" ")[:2]) for label in list(term_trend.keys())[1:]]
     term_values = [float(val) if isinstance(val, (int, float)) else None for val in list(term_trend.values())[1:]]
-
     year_labels = list(academic_trend.keys())[1:]
     year_values = [float(val) if isinstance(val, (int, float)) else None for val in list(academic_trend.values())[1:]]
 
-    all_scores = [score for sublist in subject_totals.values() for score in sublist]
     score_buckets = {
-        "90-100": sum(1 for s in all_scores if s >= 90),
-        "80-89":  sum(1 for s in all_scores if 80 <= s < 90),
-        "70-79":  sum(1 for s in all_scores if 70 <= s < 80),
-        "60-69":  sum(1 for s in all_scores if 60 <= s < 70),
-        "55-59":  sum(1 for s in all_scores if 55 <= s < 60),
-        "50-54":  sum(1 for s in all_scores if 50 <= s < 55),
-        "45-49":  sum(1 for s in all_scores if 45 <= s < 50),
-        "40-44":  sum(1 for s in all_scores if 40 <= s < 45),
-        "0-39":   sum(1 for s in all_scores if s < 40),
+        "90-100": sum(1 for avg in student_averages if avg >= 90),
+        "80-89":  sum(1 for avg in student_averages if 80 <= avg < 90),
+        "70-79":  sum(1 for avg in student_averages if 70 <= avg < 80),
+        "60-69":  sum(1 for avg in student_averages if 60 <= avg < 70),
+        "55-59":  sum(1 for avg in student_averages if 55 <= avg < 60),
+        "50-54":  sum(1 for avg in student_averages if 50 <= avg < 55),
+        "45-49":  sum(1 for avg in student_averages if 45 <= avg < 50),
+        "40-44":  sum(1 for avg in student_averages if 40 <= avg < 45),
+        "0-39":   sum(1 for avg in student_averages if avg < 40),
     }
 
-    heatmap_data = [{"name": row["name"], "mark": float(row["avg"])} for row in student_rows if isinstance(row["avg"], (int, float))]
+    box_chart_data = {}
+    if student_averages:
+        sorted_scores = sorted(student_averages)
+        q1, q3 = quantiles(sorted_scores, n=4)[0], quantiles(sorted_scores, n=4)[2]
+        box_chart_data = {
+            "min": min(sorted_scores),
+            "q1": round(q1, 2),
+            "median": round(median(sorted_scores), 2),
+            "q3": round(q3, 2),
+            "max": max(sorted_scores)
+        }
 
+
+    if selected_class_id != "all":
+        try:
+            selected_class = ClassGroup.objects.get(id=selected_class_id)
+            selected_class_name = selected_class.name
+            
+        except ClassGroup.DoesNotExist:
+            selected_class_name = "All Classes"
+            
+    else:
+        selected_class_name = "All Classes"
+        
     return {
         "student_rows": student_rows,
         "class_average_row": class_average_row,
@@ -638,9 +662,12 @@ def get_class_performance_context(request):
         "selected_year": academic_year,
         "selected_term": selected_term,
         "subjects": subjects,
-        "assigned_classes": [{"id": assigned_class.id, "name": assigned_class.name}],
+        "assigned_classes": [{"id": c.id, "name": c.name} for c in assigned_classes],
+        "selected_class_id": selected_class_id,
+        "selected_class_name": selected_class_name,
 
-        # For ChartJS
+
+        # Doughnut
         "bucket_90_100": score_buckets["90-100"],
         "bucket_80_89":  score_buckets["80-89"],
         "bucket_70_79":  score_buckets["70-79"],
@@ -650,9 +677,12 @@ def get_class_performance_context(request):
         "bucket_45_49":  score_buckets["45-49"],
         "bucket_40_44":  score_buckets["40-44"],
         "bucket_0_39":   score_buckets["0-39"],
-
         "score_buckets": score_buckets,
-        "heatmap_data": heatmap_data,
+
+        # Box
+        "box_chart_data": box_chart_data,
+
+        # Line
         "term_chart": {"labels": term_labels, "data": term_values},
         "year_chart": {"labels": year_labels, "data": year_values},
     }
@@ -663,14 +693,17 @@ def class_performance_analysis(request):
     context = get_class_performance_context(request)
     return render(request, "teacher/class_performance_analysis.html", context)
 
-
 @login_required
 def download_class_performance_pdf(request):
     buffer = io.BytesIO()
     doc = SimpleDocTemplate(buffer, pagesize=A4, topMargin=120, bottomMargin=50)
     elements = []
     styles = getSampleStyleSheet()
+
     subtitle_style = styles['Heading4']
+    small_header_style = ParagraphStyle(name="SmallHeader", fontSize=8, leading=10, alignment=1)
+    small_cell_style = ParagraphStyle(name="SmallCell", fontSize=8, leading=9, alignment=1)
+    left_cell_style = ParagraphStyle(name="LeftCell", fontSize=8, leading=9, alignment=0)
 
     # ✅ Get context
     context = get_class_performance_context(request)
@@ -681,14 +714,11 @@ def download_class_performance_pdf(request):
     term_trend = context['term_trend']
     academic_trend = context['academic_trend']
     score_buckets = context['score_buckets']
+    group_label = context.get("selected_class_name", "All Classes")
 
-    # 🧠 Get class and school details
-    teacher = Teacher.objects.get(user=request.user)
-    class_teacher = ClassTeacher.objects.get(teacher=teacher)
-    class_group = class_teacher.assigned_class
     school_name = f"School: {request.user.school.name}"
 
-    # --- Compute Subject Averages ---
+    # --- Compute Subject Averages
     subject_totals = {subject: 0 for subject in subject_list}
     subject_counts = {subject: 0 for subject in subject_list}
 
@@ -705,22 +735,26 @@ def download_class_performance_pdf(request):
         for subject in subject_list
     }
 
-    # --- Student Subject Performance Table
-    elements.append(Paragraph("Student Subject Performance", subtitle_style))
-    table_data = [["Student Name"] + subject_list + ["Average"]]
+    # --- Student Table
+    elements.append(Paragraph("Student Performance", subtitle_style))
+    header_row = [Paragraph("Student Name", small_header_style)] + [
+        Paragraph(subject, small_header_style) for subject in subject_list
+    ] + [Paragraph("Average", small_header_style)]
+    table_data = [header_row]
 
     for row in performance_rows:
-        row_data = [row["name"]]
+        row_data = [Paragraph(row["name"], left_cell_style)]
         for subject in subject_list:
-            row_data.append(row["marks"].get(subject, "-"))
-        row_data.append(row["avg"])
+            mark = row["marks"].get(subject, "-")
+            row_data.append(Paragraph(str(mark), small_cell_style))
+        row_data.append(Paragraph(str(row["avg"]), small_cell_style))
         table_data.append(row_data)
 
-    # ✅ Append Subject Average row
-    avg_row = ["Subject Average"]
+    avg_row = [Paragraph("Subject Average", small_header_style)]
     for subject in subject_list:
-        avg_row.append(subject_averages.get(subject, "-"))
-    avg_row.append("-")  # Final column for Average of averages (not needed here)
+        mark = subject_averages.get(subject, "-")
+        avg_row.append(Paragraph(str(mark), small_cell_style))
+    avg_row.append(Paragraph("-", small_cell_style))
     table_data.append(avg_row)
 
     max_subjects = len(subject_list)
@@ -733,24 +767,18 @@ def download_class_performance_pdf(request):
         ('TEXTCOLOR', (0, 0), (-1, 0), colors.black),
         ('GRID', (0, 0), (-1, -1), 0.5, colors.grey),
         ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
-        ('FONTNAME', (0, len(table_data) - 1), (-1, len(table_data) - 1), 'Helvetica-Bold'),  # Subject average row
+        ('FONTNAME', (0, len(table_data) - 1), (-1, len(table_data) - 1), 'Helvetica-Bold'),
         ('BACKGROUND', (0, len(table_data) - 1), (-1, len(table_data) - 1), colors.HexColor("#f9f9f9")),
     ]))
-    elements.extend([student_table, Spacer(1, 20)])
+    elements.extend([student_table, Spacer(1, 10)])
 
-    # --- Score Bucket Table (2 columns)
-    elements.append(Paragraph("Score Distribution Buckets", subtitle_style))
+    # --- Score Buckets
+    elements.append(Paragraph("Score Distribution", subtitle_style))
     bucket_table_data = [
         ["Score Range", "Number of Students"],
-        ["90-100", score_buckets["90-100"]],
-        ["80-89", score_buckets["80-89"]],
-        ["70-79", score_buckets["70-79"]],
-        ["60-69", score_buckets["60-69"]],
-        ["55-59", score_buckets["55-59"]],
-        ["50-54", score_buckets["50-54"]],
-        ["45-49", score_buckets["45-49"]],
-        ["40-44", score_buckets["40-44"]],
-        ["0-39", score_buckets["0-39"]],
+        *[[range_, score_buckets[range_]] for range_ in [
+            "90-100", "80-89", "70-79", "60-69", "55-59", "50-54", "45-49", "40-44", "0-39"
+        ]]
     ]
     bucket_table = Table(bucket_table_data, colWidths=[120, 120])
     bucket_table.setStyle(TableStyle([
@@ -758,36 +786,26 @@ def download_class_performance_pdf(request):
         ('GRID', (0, 0), (-1, -1), 0.5, colors.grey),
         ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
     ]))
-    elements.extend([bucket_table, Spacer(1, 10)])
+    elements.extend([bucket_table, Spacer(1, 2)])
 
-    # --- Score Bucket Bar Chart
     drawing = Drawing(400, 180)
     bar = VerticalBarChart()
     bar.x = 50
     bar.y = 30
     bar.height = 120
     bar.width = 300
-    bar.data = [[
-        score_buckets["90-100"],
-        score_buckets["80-89"],
-        score_buckets["70-79"],
-        score_buckets["60-69"],
-        score_buckets["55-59"],
-        score_buckets["50-54"],
-        score_buckets["45-49"],
-        score_buckets["40-44"],
-        score_buckets["0-39"],
-    ]]
-    
+    bar.data = [[score_buckets[range_] for range_ in [
+        "90-100", "80-89", "70-79", "60-69", "55-59", "50-54", "45-49", "40-44", "0-39"
+    ]]]
     bar.categoryAxis.categoryNames = ['90-100', '80-89', '70-79', '60-69', '55-59', '50-54', '45-49', '40-44', '0-39']
     bar.barWidth = 15
     bar.strokeColor = colors.black
     bar.valueAxis.valueMin = 0
     bar.bars[0].fillColor = colors.HexColor("#4a90e2")
     drawing.add(bar)
-    elements.extend([Paragraph("Score Bucket Bar Chart", subtitle_style), drawing, Spacer(1, 20)])
+    elements.extend([Paragraph("Bar Chart", subtitle_style), drawing, Spacer(1, 0)])
 
-    # --- Term Trend Table
+    # --- Trends
     elements.append(Paragraph("Termly Performance Trend", subtitle_style))
     term_data = [list(term_trend.keys()), list(term_trend.values())]
     term_table = Table(term_data, colWidths=[100] * len(term_data[0]))
@@ -796,9 +814,8 @@ def download_class_performance_pdf(request):
         ('GRID', (0, 0), (-1, -1), 0.5, colors.grey),
         ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
     ]))
-    elements.extend([term_table, Spacer(1, 20)])
+    elements.extend([term_table, Spacer(1, 2)])
 
-    # --- Yearly Trend Table
     elements.append(Paragraph("Yearly Performance Trend", subtitle_style))
     year_data = [list(academic_trend.keys()), list(academic_trend.values())]
     year_table = Table(year_data, colWidths=[100] * len(year_data[0]))
@@ -807,7 +824,7 @@ def download_class_performance_pdf(request):
         ('GRID', (0, 0), (-1, -1), 0.5, colors.grey),
         ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
     ]))
-    elements.extend([year_table, Spacer(1, 20)])
+    elements.extend([year_table, Spacer(1, 2)])
 
     # --- Header and Footer
     def draw_custom_header(c, school_name, class_group_name, academic_year, term):
@@ -840,12 +857,12 @@ def download_class_performance_pdf(request):
     # --- Build PDF
     doc.build(
         elements,
-        onFirstPage=lambda c, d: [draw_custom_header(c, school_name, class_group.name, year, term), draw_footer(c, d)],
+        onFirstPage=lambda c, d: [draw_custom_header(c, school_name, group_label, year, term), draw_footer(c, d)],
         onLaterPages=draw_footer
     )
 
     buffer.seek(0)
-    safe_class = class_group.name.replace(" ", "")
+    safe_class = group_label.replace(" ", "")
     safe_year = str(year).replace("/", "_")
     filename = f"{safe_class}_Class_Performance_{safe_year}_{term}.pdf"
 
@@ -854,8 +871,8 @@ def download_class_performance_pdf(request):
     return response
 
 
-#---------------UPLOAD RESULTS----------------------------
 
+#---------------UPLOAD RESULTS----------------------------
 def upload_subject_results(request):
     return render(request, 'teacher/subject_upload_results.html')
 
@@ -863,13 +880,23 @@ def upload_class_results(request):
     return render(request, 'teacher/class_upload_results.html')
 
 def can_teacher_upload_result(teacher, class_group, subject):
-    has_subject_access = teacher.assigned_subjects.filter(id=subject.id).exists()
+    # ✅ Check if teacher is the class teacher for the class
     is_class_teacher = ClassTeacher.objects.filter(
         teacher=teacher,
         assigned_class=class_group
     ).exists()
-    subject_in_class_dept = subject.department.filter(id=class_group.department.id).exists() if class_group.department else False
-    return has_subject_access or (is_class_teacher and subject_in_class_dept)
+
+    if is_class_teacher:
+        return True  # ✅ Class teachers can upload results for any subject in their class
+
+    # ✅ Check if teacher is assigned to the subject in this class
+    is_subject_teacher = SubjectTeacher.objects.filter(
+        teacher=teacher,
+        subject=subject,
+        assigned_classes__id=class_group.id
+    ).exists()
+
+    return is_subject_teacher  # ✅ Only if subject + class match
 
 
 @login_required
@@ -955,8 +982,9 @@ def manual_upload_result(request):
         final_mark=final_mark
     )
 
-    return JsonResponse({"message": "Result uploaded successfully!"}, status=201)
-
+    return JsonResponse({
+        "message": f"{student.first_name} {student.last_name} ({subject.name} - {class_group.name}) result uploaded successfully."
+    }, status=201)
 
 
 
@@ -1137,13 +1165,17 @@ def bulk_upload_results(request):
                 defaults={"mark": result.final_mark}
             )
 
+    first_result = inserted_results[0]
     return JsonResponse({
-        "message": "Bulk upload completed",
+        "message": f"{first_result.subject.name} - {first_result.class_group.name} results uploaded successfully.",
         "errors": [f"Row {e['row']}: {e['error']}" for e in errors]
     }, status=201)
 
 
+
 TERM_MAPPING = {"1": "Term 1", "2": "Term 2", "3": "Term 3"}
+
+from django.utils.text import slugify  # optional: to sanitize file names
 
 @login_required
 def download_result_template(request):
@@ -1193,9 +1225,17 @@ def download_result_template(request):
     class_name = class_group.name
     subject_name = subject.name
 
+    # Clean/safe version for file name
+    safe_class = slugify(class_name)
+    safe_subject = slugify(subject_name)
+    safe_year = formatted_academic_year.replace("/", "-")
+    safe_term = slugify(term)
+
+    filename = f"{safe_class}_{safe_year}_{safe_term}_{safe_subject}_result_upload_template"
+
     # Updated headers with breakdown columns
     headers = [
-        "First Name", "Last Name", "Class", "Subject", "Academic Year", "Term",
+        "Last Name","First Name", "Class", "Subject", "Academic Year", "Term",
         "CAT1", "Project Work", "CAT2", "Group Work", "Exam Score"
     ]
 
@@ -1206,7 +1246,7 @@ def download_result_template(request):
 
     if file_format == "csv":
         response = HttpResponse(content_type="text/csv")
-        response["Content-Disposition"] = 'attachment; filename="bulk_result_upload_template.csv"'
+        response["Content-Disposition"] = f'attachment; filename="{filename}.csv"'
 
         writer = csv.writer(response)
         writer.writerow(headers)
@@ -1215,7 +1255,7 @@ def download_result_template(request):
 
     elif file_format == "xlsx":
         response = HttpResponse(content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
-        response["Content-Disposition"] = 'attachment; filename="bulk_result_upload_template.xlsx"'
+        response["Content-Disposition"] = f'attachment; filename="{filename}.xlsx"'
 
         wb = Workbook()
         ws = wb.active
@@ -1226,7 +1266,6 @@ def download_result_template(request):
         return response
 
     return JsonResponse({"error": "Invalid file format"}, status=400)
-
 
 
 #------------------ RESULT MANAGEMENT -------------------
@@ -1344,33 +1383,94 @@ def view_result_entries(request, year, term, subject_id, class_id):
         "read_only": read_only
     })
 
-
-
-
 @require_http_methods(["DELETE"])
 @login_required
 def delete_result_file(request, year, term, subject_id, class_id):
     teacher = request.user
 
-    year = year.replace('-', '/')
+    # Convert year to string first
+    year = str(year)
+
+    if year.isdigit() and len(year) == 8:
+        year = f"{year[:4]}/{year[4:]}"
+    else:
+        year = year.replace('-', '/')
+
     term = term.replace('-', ' ').title()
 
-    qs = Result.objects.filter(
+    print(f"📌 [DEBUG] Deleting for: year={year}, term={term}, subject_id={subject_id}, class_id={class_id}")
+
+    results_to_delete = Result.objects.filter(
         teacher=teacher,
         academic_year=year,
         term=term,
         subject_id=subject_id,
         class_group_id=class_id
     )
-    count, _ = qs.delete()
-    return JsonResponse({"message": f"Deleted {count} result(s)."}) 
+
+    if not results_to_delete.exists():
+        print("❌ [DEBUG] No matching results found. Nothing to delete.")
+        return JsonResponse({"message": "No matching results found."}, status=404)
+
+    # Get class and subject names for success message
+    class_name = results_to_delete.first().class_group.name
+    subject_name = results_to_delete.first().subject.name
+
+    student_ids = list(results_to_delete.values_list("student_id", flat=True))
+    print(f"🎯 [DEBUG] Deleting {results_to_delete.count()} Result(s) for students: {student_ids}")
+
+    mark_deletion = StudentMark.objects.filter(
+        student_id__in=student_ids,
+        academic_year=year,
+        term=term,
+        subject_id=subject_id,
+        class_group_id=class_id
+    ).delete()
+
+    print(f"🧾 [DEBUG] Deleted {mark_deletion[0]} StudentMark(s)")
+
+    result_deletion = results_to_delete.delete()
+    print(f"✅ [DEBUG] Deleted {result_deletion[0]} Result(s)")
+
+    return JsonResponse({
+        "message": f"{class_name} {subject_name} results deleted successfully."
+    })
 
 
 @require_http_methods(["DELETE"])
 @login_required
 def delete_result_entry(request, result_id):
     teacher = request.user
-    result = get_object_or_404(Result, id=result_id, teacher=teacher)
-    result.delete()
-    return JsonResponse({"message": "Entry deleted."})
 
+    result = get_object_or_404(Result, id=result_id, teacher=teacher)
+
+    student_name = (
+        result.student.full_name
+        if hasattr(result.student, "full_name")
+        else str(result.student)
+    )
+    subject_name = result.subject.name
+
+    print(f"📌 [DEBUG] Deleting Result Entry: ID={result_id}, "
+          f"Student={result.student_id}, Subject={result.subject_id}, "
+          f"Class={result.class_group_id}, Year={result.academic_year}, Term={result.term}")
+
+    # Delete related StudentMark entry
+    student_mark_qs = StudentMark.objects.filter(
+        academic_year=result.academic_year,
+        term=result.term,
+        subject=result.subject,
+        class_group=result.class_group,
+        student=result.student
+    )
+
+    deleted_mark_count, _ = student_mark_qs.delete()
+    print(f"🧾 [DEBUG] Deleted {deleted_mark_count} StudentMark(s)")
+
+    # Delete the result entry itself
+    result.delete()
+    print(f"✅ [DEBUG] Deleted Result ID={result_id}")
+
+    return JsonResponse({
+        "message": f"{student_name} {subject_name} result deleted successfully."
+    })

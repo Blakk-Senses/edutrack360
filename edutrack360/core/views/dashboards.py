@@ -1,16 +1,16 @@
-
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.shortcuts import render, redirect
 from django.contrib.auth import get_user_model
 from django.http import JsonResponse, HttpResponseForbidden
 from core.models import (
-    ResultUploadDeadline, School, StudentMark, 
-    Result, SubjectTeacher, ClassTeacher, TeacherAttendance, Teacher
+    ResultUploadDeadline, School, StudentMark, Result, SubjectTeacher, 
+    ClassTeacher, TeacherAttendance, Teacher, ClassGroup
 )
 from django.contrib import messages
 from datetime import timedelta, date
 from django.utils import timezone
-from django.utils.timezone import localtime
+from django.utils.timezone import localdate
+from pytz import timezone as pytz_timezone
 import json
 from django.db.models import Q
 from decimal import Decimal
@@ -239,9 +239,7 @@ def cis_dashboard(request):
     })
 
 
-
-#------------ SISO DASHBOARD -----------------------
-
+#------------------------- SISO DASHBOARD -----------------------
 @login_required
 def siso_dashboard(request):
     # Ensure the user is a SISO and has a circuit assigned
@@ -416,13 +414,7 @@ def siso_dashboard(request):
         "deadline_status": deadline_status,
     })
 
-
-#--------------- HEADTEACHER DASHBOARD ----------------r
-
-from datetime import timedelta
-from django.utils.timezone import localtime, localdate
-from pytz import timezone as pytz_timezone
-
+#--------------- HEADTEACHER DASHBOARD ----------------
 @login_required
 def headteacher_dashboard(request):
     user = request.user
@@ -584,9 +576,6 @@ def headteacher_dashboard(request):
         "attendance_summary": formatted_attendance,
     })
 
-
-
-
 #------------ TEACHER DASHBOARDS -----------------------
 @login_required
 def get_available_terms(request):
@@ -613,106 +602,91 @@ def get_available_terms(request):
 
 @login_required
 def class_teacher_dashboard(request):
-    # Get the current user and check if they have a teacher profile
     user = request.user
     teacher = getattr(user, 'teacher_profile', None)
 
-    # If the user is not a teacher, redirect to the homepage
     if not teacher:
         return redirect('homepage')
 
-    # Try to retrieve the class assignment for the teacher
-    try:
-        class_teacher = ClassTeacher.objects.get(teacher=teacher)
-    except ClassTeacher.DoesNotExist:
-        # If no class assignment exists, redirect to the homepage
+    # Get all classes assigned to the teacher
+    assigned_classes = ClassTeacher.objects.filter(teacher=teacher).values_list('assigned_class', flat=True)
+    classes_qs = ClassGroup.objects.filter(id__in=assigned_classes)
+
+    if not classes_qs.exists():
         return redirect('homepage')
 
-    # Get the class that the teacher is assigned to
-    assigned_class = class_teacher.assigned_class
+    # Get selected class from GET params or default to first
+    selected_class_id = request.GET.get("class_id")
+    if selected_class_id and selected_class_id.isdigit():
+        assigned_class = classes_qs.filter(id=selected_class_id).first()
+    else:
+        assigned_class = classes_qs.first()
 
-    # Load filter options for academic years and terms from the shared helper
+    if not assigned_class:
+        return redirect('homepage')
+
+    # === Academic year and term filters ===
     filter_options = json.loads(get_available_terms(request).content)
     all_years = [year["name"] for year in filter_options.get("academic_years", [])]
     all_terms = [term["name"] for term in filter_options.get("terms", [])]
 
-    # Get selected filters for academic year and term, with fallbacks
     academic_year = request.GET.get("academic_year")
     selected_year = academic_year if academic_year in all_years else filter_options.get("selected_academic_year")
 
     term = request.GET.get("term")
     selected_term = term if term in all_terms else filter_options.get("selected_term", "Term 1")
 
-    # Base query for retrieving student marks
+    # === Student marks filtering ===
     student_marks = StudentMark.objects.filter(class_group=assigned_class)
 
-    # Filter student marks by selected academic year, if provided
     if selected_year:
         student_marks = student_marks.filter(academic_year=selected_year)
-    
-    # Filter student marks by selected term, if provided
     if selected_term:
         student_marks = student_marks.filter(term=selected_term)
 
-    # Calculate average class performance
-    average_class_performance = student_marks.aggregate(avg_mark=Avg("mark"))["avg_mark"]
-    average_class_performance = average_class_performance or 0
+    # === Analytics ===
+    average_class_performance = student_marks.aggregate(avg_mark=Avg("mark"))["avg_mark"] or 0
 
-    # Get the top 3 students with the highest marks
     best_students = (
         student_marks.values("student__last_name", "student__first_name")
         .annotate(avg_mark=Avg("mark"))
         .order_by("-avg_mark")[:3]
     )
 
-    # Get the top 3 students with the lowest marks
     weakest_students = (
         student_marks.values("student__last_name", "student__first_name")
         .annotate(avg_mark=Avg("mark"))
         .order_by("avg_mark")[:3]
     )
 
-    # Get the top 3 subjects with the highest average marks
     top_subjects = (
         student_marks.values("subject__name")
         .annotate(avg_mark=Avg("mark"))
         .order_by("-avg_mark")[:3]
     )
 
-    # Get the bottom 3 subjects with the lowest average marks
     lowest_subjects = (
         student_marks.values("subject__name")
         .annotate(avg_mark=Avg("mark"))
         .order_by("avg_mark")[:3]
     )
 
-    # Get the performance trends for each subject
     performance_trends = (
-        student_marks
-        .values("subject__name")
+        student_marks.values("subject__name")
         .annotate(avg_mark=Avg("mark"))
         .order_by("subject__name")
     )
 
-    # Convert any Decimal marks to float for consistency in the response
     for trend in performance_trends:
         if isinstance(trend.get("avg_mark"), Decimal):
             trend["avg_mark"] = float(trend["avg_mark"])
 
-    # Get the current result upload deadline for the teacher's school district
     deadline_obj = ResultUploadDeadline.objects.filter(district=teacher.school.district).first()
-
-    # Prepare deadline status with color-coding based on remaining time
     if deadline_obj:
         deadline_date = deadline_obj.deadline_date
         time_remaining = deadline_date - timezone.now().date()
 
-        # Set color for the deadline status based on remaining days
-        if time_remaining <= timedelta(days=14):
-            notification_color = "danger"  # Urgent deadline (Red)
-        else:
-            notification_color = "info"  # Non-urgent (Blue/Teal)
-
+        notification_color = "danger" if time_remaining <= timedelta(days=14) else "info"
         deadline_status = {
             "status": notification_color,
             "message": f"Result upload deadline is {time_remaining.days} days away.",
@@ -721,7 +695,6 @@ def class_teacher_dashboard(request):
     else:
         deadline_status = None
 
-    # If the request was made with AJAX, return a JsonResponse
     if request.headers.get("X-Requested-With") == "XMLHttpRequest":
         return JsonResponse({
             "total_students_assessed": student_marks.values("student").distinct().count(),
@@ -751,66 +724,55 @@ def class_teacher_dashboard(request):
             "time_remaining": time_remaining.days if deadline_obj else None
         })
 
-    # Return the rendered dashboard with necessary data
     return render(request, "dashboards/class_teacher_dashboard.html", {
         "assigned_class": assigned_class,
+        "available_classes": classes_qs,  # For dropdown filter in template
         "academic_years": all_years,
         "terms": all_terms,
         "selected_year": selected_year,
         "selected_term": selected_term,
+        "selected_class_id": assigned_class.id,
         "deadline_status": deadline_status,
     })
 
-
-
-
-from datetime import timedelta
-from django.utils import timezone
 from django.contrib.auth.decorators import login_required
-from django.shortcuts import redirect, render
+from django.shortcuts import render, redirect
 from django.http import JsonResponse
+from django.utils import timezone
+from datetime import timedelta
 from django.db.models import Avg
 import json
 
 @login_required
 def subject_teacher_dashboard(request):
-    # Get the current user and check if they have a teacher profile
     user = request.user
     teacher = getattr(user, 'teacher_profile', None)
 
-    # If the user is not a subject teacher, redirect to the homepage
     if not teacher:
         return redirect('homepage')
 
-    # Get the subjects and classes assigned to the teacher
     subject_teachers = SubjectTeacher.objects.filter(teacher=teacher)
     assigned_subjects = [st.subject for st in subject_teachers]
     assigned_classes = set(class_obj for st in subject_teachers for class_obj in st.assigned_classes.all())
 
-    # Load filter options for academic years and terms from the shared helper
     filter_options = json.loads(get_available_terms(request).content)
 
-    # Get selected filters from the request
     subject_id = request.GET.get("subject_id")
     class_id = request.GET.get("class_id")
     academic_year = request.GET.get("academic_year")
     term = request.GET.get("term")
 
-    # Validate and select the academic year
     valid_years = [year["name"] for year in filter_options["academic_years"]]
     academic_year = academic_year if academic_year in valid_years else filter_options["selected_academic_year"]
 
-    # Validate and select the term
     all_terms = [t["name"] for t in filter_options["terms"]]
     selected_term = term if term in all_terms else "Term 1"
 
-    # Filter StudentMark data based on assigned subjects and classes
     student_marks = StudentMark.objects.filter(
         subject__in=assigned_subjects,
         class_group__in=assigned_classes
     )
 
-    # Apply further filtering based on the selected filters
     if subject_id:
         student_marks = student_marks.filter(subject_id=subject_id)
     if class_id:
@@ -820,11 +782,10 @@ def subject_teacher_dashboard(request):
     if term:
         student_marks = student_marks.filter(term=term)
 
-    # Get the total number of students assessed and average class performance
-    total_students_assessed = student_marks.count()
+    # Corrected: count distinct students
+    total_students_assessed = student_marks.values("student_id").distinct().count()
     average_class_performance = round(student_marks.aggregate(avg_mark=Avg("mark"))["avg_mark"] or 0, 2)
 
-    # Get the best and weakest students based on average marks
     best_students = (
         student_marks.values("student__last_name", "student__first_name")
         .annotate(avg_mark=Avg("mark"))
@@ -836,41 +797,48 @@ def subject_teacher_dashboard(request):
         .order_by("avg_mark")[:3]
     )
 
-    # Calculate performance distribution across score buckets
+    # Updated: Calculate score buckets based on average per student
     score_buckets = {
-        "80-100": 0,
-        "55-79": 0,
+        "90-100": 0,
+        "80-89": 0,
+        "70-79": 0,
+        "60-69": 0,
+        "55-59": 0,
         "50-54": 0,
-        "40-49": 0,
+        "45-49": 0,
+        "40-44": 0,
         "0-39": 0
     }
 
-    # Assign student marks to their corresponding score buckets
-    for mark in student_marks.values_list("mark", flat=True):
-        if mark >= 80:
-            score_buckets["80-100"] += 1
-        elif 55 <= mark <= 79:
-            score_buckets["55-79"] += 1
-        elif 50 <= mark <= 54:
+    student_averages = student_marks.values("student_id").annotate(avg_mark=Avg("mark"))
+
+    for student in student_averages:
+        avg = student["avg_mark"]
+        if avg >= 90:
+            score_buckets["90-100"] += 1
+        elif avg >= 80:
+            score_buckets["80-89"] += 1
+        elif avg >= 70:
+            score_buckets["70-79"] += 1
+        elif avg >= 60:
+            score_buckets["60-69"] += 1
+        elif avg >= 55:
+            score_buckets["55-59"] += 1
+        elif avg >= 50:
             score_buckets["50-54"] += 1
-        elif 40 <= mark <= 49:
-            score_buckets["40-49"] += 1
+        elif avg >= 45:
+            score_buckets["45-49"] += 1
+        elif avg >= 40:
+            score_buckets["40-44"] += 1
         else:
             score_buckets["0-39"] += 1
 
-    # Get the current result upload deadline for the teacher's school district
     deadline_obj = ResultUploadDeadline.objects.filter(district=teacher.school.district).first()
 
-    # Prepare the deadline status based on the remaining time
     if deadline_obj:
         deadline_date = deadline_obj.deadline_date
         time_remaining = deadline_date - timezone.now().date()
-
-        # Set notification color based on urgency (less than 14 days remaining is urgent)
-        if time_remaining <= timedelta(days=14):
-            notification_color = "danger"  # Urgent deadline (Red)
-        else:
-            notification_color = "info"  # Non-urgent (Blue/Teal)
+        notification_color = "danger" if time_remaining <= timedelta(days=14) else "info"
 
         deadline_status = {
             "status": notification_color,
@@ -881,7 +849,6 @@ def subject_teacher_dashboard(request):
         deadline_status = None
         time_remaining = None
 
-    # If the request is an AJAX request, return the data as a JSON response
     if request.headers.get("X-Requested-With") == "XMLHttpRequest":
         return JsonResponse({
             "total_students_assessed": total_students_assessed,
@@ -898,12 +865,20 @@ def subject_teacher_dashboard(request):
                     "mark": round(s["avg_mark"], 2)
                 } for s in weakest_students
             ],
-            "performance_distribution": score_buckets,
+            "bucket_90_100": score_buckets["90-100"],
+            "bucket_80_89":  score_buckets["80-89"],
+            "bucket_70_79":  score_buckets["70-79"],
+            "bucket_60_69":  score_buckets["60-69"],
+            "bucket_55_59":  score_buckets["55-59"],
+            "bucket_50_54":  score_buckets["50-54"],
+            "bucket_45_49":  score_buckets["45-49"],
+            "bucket_40_44":  score_buckets["40-44"],
+            "bucket_0_39":   score_buckets["0-39"],
+            "score_buckets": score_buckets,
             "deadline_status": deadline_status,
             "time_remaining": time_remaining.days if deadline_obj else None
         })
 
-    # Return the rendered dashboard page with the appropriate data
     return render(request, "dashboards/subject_teacher_dashboard.html", {
         "assigned_subjects": assigned_subjects,
         "assigned_classes": assigned_classes,

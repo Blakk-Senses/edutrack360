@@ -38,7 +38,7 @@ from reportlab.platypus import (
 # --- Internal Imports ---
 from core.models import (
     District, Notification,School, ResultUploadDeadline, 
-    Circuit, StudentMark, Department
+    Circuit, StudentMark, Department, Subject, ClassGroup
 )
 from core.forms import (
     AddSchoolForm,
@@ -202,6 +202,57 @@ def fetch_circuits_and_schools(request, district_id):
 
 #-------------- SCHOOL MANAGEMENT ----------------------
 
+CLASS_MAP = {
+    "KG": ["KG1", "KG2"],
+    "Lower Primary": ["B1", "B2", "B3"],
+    "Upper Primary": ["B4", "B5", "B6"],
+    "JHS": ["JHS1", "JHS2", "JHS3"],
+}
+
+SUBJECTS_MAP = {
+    "KG": [
+        "Language & Literacy", "Numeracy", "Our World, Our People",
+        "Creative Arts", "Physical Education", "Religious & Moral Education",
+        "Ghanaian Language"
+    ],
+    "Lower Primary": [
+        "English Language", "Ghanaian Language", "Mathematics",
+        "Our World, Our People", "Religious & Moral Education",
+        "Creative Arts", "Physical Education"
+    ],
+    "Upper Primary": [
+        "English Language", "Ghanaian Language", "Mathematics",
+        "Science", "Religious & Moral Education", "History",
+        "Creative Arts", "Physical & Health Education", "Computing",
+        "French", "Arabic"
+    ],
+    "JHS": [
+        "English Language", "Ghanaian Language", "Mathematics",
+        "Science", "Religious & Moral Education", "Creative Arts & Design",
+        "Career Technology", "Social Studies", "Computing",
+        "Physical & Health Education", "French", "Arabic"
+    ]
+}
+
+def seed_classes_and_subjects_for_school(school, departments):
+    for dept in departments:
+        dept_name = dept.name.strip()
+
+        # Seed subjects
+        subject_names = SUBJECTS_MAP.get(dept_name, [])
+        for sub_name in subject_names:
+            subject_obj, _ = Subject.objects.get_or_create(name=sub_name)
+            subject_obj.department.add(dept)
+
+        # Seed classes
+        class_names = CLASS_MAP.get(dept_name, [])
+        for class_name in class_names:
+            ClassGroup.objects.get_or_create(
+                name=class_name,
+                school=school,
+                department=dept
+            )
+
 def school_management(request):
     return render(request, 'cis/school_management.html')
 
@@ -219,6 +270,8 @@ def manual_school_upload(request):
 
         # Save the many-to-many relationship (e.g., departments)
         form.save_m2m()
+        departments = form.cleaned_data["department"]
+        seed_classes_and_subjects_for_school(school, departments)
 
         return JsonResponse({"success": True, "message": "School created successfully!"})
     
@@ -379,8 +432,8 @@ def process_bulk_schools(df, user):
                     dept_list = [name.strip().lower() for name in department_names.split(",")]
                     matched_departments = [all_departments[name] for name in dept_list if name in all_departments]
                     if matched_departments:
-                        
                         school.department.set(matched_departments)
+                        seed_classes_and_subjects_for_school(school, matched_departments)
                     else:
                         msg = f"Row {row_num}: No valid departments found in '{department_names}'."
 

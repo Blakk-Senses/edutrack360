@@ -26,16 +26,17 @@ class AddSchoolForm(forms.ModelForm):
         required=True
     )
 
-    departments = forms.ModelMultipleChoiceField(
+    department = forms.ModelMultipleChoiceField(
         queryset=Department.objects.all(),
         widget=forms.CheckboxSelectMultiple,
         required=False,
         label="Available Departments"
     )
 
+
     class Meta:
         model = School
-        fields = ['name', 'school_code', 'circuit', 'departments']
+        fields = ['name', 'school_code', 'circuit', 'department']
 
     def __init__(self, *args, request=None, **kwargs):
         super().__init__(*args, **kwargs)
@@ -64,10 +65,6 @@ class AddSchoolForm(forms.ModelForm):
 
         return cleaned_data
 
-
-
-
-
 class ResultUploadForm(forms.Form):
     class_group = forms.ModelChoiceField(queryset=ClassGroup.objects.all())
     subject = forms.ModelChoiceField(queryset=Subject.objects.none())  # Initially empty
@@ -94,9 +91,6 @@ class ResultUploadForm(forms.Form):
                 self.fields["subject"].queryset = Subject.objects.none()
         else:
             self.fields["subject"].queryset = Subject.objects.none()
-
-
-
 
 class TeacherRegistrationForm(UserCreationForm):
     staff_id = forms.IntegerField()

@@ -213,7 +213,7 @@
                     </div>
                     <div class="mb-3">
                         <label class="form-label">Departments:</label>
-                        <select class="form-control" name="departments" multiple required>
+                        <select class="form-control" name="department" multiple required>
                             <!-- Options loaded dynamically -->
                         </select>
                     </div>
@@ -351,7 +351,7 @@
         }
     
         async function populateDepartments() {
-            const select = document.querySelector('select[name="departments"]');
+            const select = document.querySelector('select[name="department"]');
             if (!select) return;
     
             try {
