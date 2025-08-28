@@ -5,72 +5,283 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Results Table</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css">
     <link rel="icon" type="image/png" href="{% static 'edu favicon.png' %}">
+    <link rel="stylesheet" href="{% static 'css/dashboard.css' %}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <style>
-        .table th, .table td { vertical-align: middle; text-align: center; }
-        .modal-header { background-color: #007bff; color: white; }
+        :root {
+            /* Teal color palette */
+            --teal-50:  #e6f7f5;
+            --teal-100: #ccefee;
+            --teal-200: #99e0db;
+            --teal-300: #66d1c8;
+            --teal-400: #2fbfb1;
+            --teal-500: #1d8a78; /* Primary */
+            --teal-600: #06816d;
+            --teal-700: #0b6051;
+            --teal-800: #083f38;
+            --teal-900: #052922;
 
-        body {
-            font-family: 'Calibri', sans-serif;
-            margin: 0;
-            background-color: #e0f7fa;
-            padding-top: 50px; /* Ensures content doesn't overlap with navbar */
+            /* Teal-Red color palette */
+            --teal-red-50:  #fde7e8;
+            --teal-red-100: #f9c9cc;
+            --teal-red-200: #f29aa0;
+            --teal-red-300: #ea6b73;
+            --teal-red-400: #e0535b;
+            --teal-red-500: #cb3a46; /* Primary */
+            --teal-red-600: #b32f3b;
+            --teal-red-700: #8f2430;
+            --teal-red-800: #6b1a24;
+            --teal-red-900: #481119;
+
+            /* Teal-Brown color palette */
+            --teal-brown-50:  #f5f0eb;
+            --teal-brown-100: #e8ddd4;
+            --teal-brown-200: #d4bfab;
+            --teal-brown-300: #bfa182;
+            --teal-brown-400: #af8a63;
+            --teal-brown-500: #9f7444;
+            --teal-brown-600: #8c6037;
+            --teal-brown-700: #704c2c;
+            --teal-brown-800: #543821;
+            --teal-brown-900: #382516;
+
+            /* Color assignments */
+            --primary: var(--teal-500);
+            --primary-dark: var(--teal-700);
+            --primary-light: var(--teal-300);
+            --secondary: var(--teal-brown-500);
+            --danger: var(--teal-red-500);
+            --success: var(--teal-500);
+            --warning: var(--teal-brown-400);
+            --info: var(--teal-400);
         }
 
-        .navbar {
-            background-color: #003a3b;
+
+        h2 {
+            color: var(--teal-700);
+            font-weight: 700;
+            border-bottom: 2px solid var(--teal-300);
+            padding-bottom: 0.5rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .table {
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+        }
+
+        .table thead th {
+            background-color: var(--teal-600);
             color: white;
+            font-weight: 600;
+            border: none;
+            padding: 1rem 0.75rem;
+            text-align: center;
+            vertical-align: middle;
+        }
+
+        .table tbody td {
+            padding: 0.75rem;
+            vertical-align: middle;
+            text-align: center;
+            border-color: var(--teal-100);
+        }
+
+        .table tbody tr {
+            transition: all 0.2s ease;
+        }
+
+        .table tbody tr:hover {
+            background-color: var(--teal-50);
+            transform: translateY(-1px);
+            box-shadow: 0 2px 8px rgba(6, 71, 63, 0.1);
+        }
+
+        .badge {
+            font-weight: 600;
+            padding: 0.5em 0.8em;
+            border-radius: 20px;
+        }
+
+        .badge.bg-success {
+            background-color: var(--teal-700) !important;
+        }
+
+        .badge.bg-danger {
+            background-color: var(--teal-red-500) !important;
+        }
+
+        .badge.bg-secondary {
+            background-color: var(--teal-brown-400) !important;
+        }
+
+        .btn {
+            font-weight: 600;
+            border-radius: 6px;
+            transition: all 0.2s ease;
+            padding: 0.375rem 0.75rem;
+        }
+
+        .btn-outline-primary {
+            color: var(--teal-600);
+            border-color: var(--teal-600);
+        }
+
+        .btn-outline-primary:hover {
+            background-color: var(--teal-600);
+            border-color: var(--teal-600);
+            color: white;
+        }
+
+        .btn-success {
+            background-color: var(--teal-500);
+            border-color: var(--teal-500);
+        }
+
+        .btn-success:hover {
+            background-color: var(--teal-600);
+            border-color: var(--teal-600);
+        }
+
+        .btn-warning {
+            background-color: var(--teal-brown-500);
+            border-color: var(--teal-brown-500);
+            color: white;
+        }
+
+        .btn-warning:hover {
+            background-color: var(--teal-brown-600);
+            border-color: var(--teal-brown-600);
+            color: white;
+        }
+
+        .btn-outline-secondary {
+            color: var(--teal-brown-500);
+            border-color: var(--teal-brown-500);
+        }
+
+        .btn-outline-secondary:hover {
+            background-color: var(--teal-brown-500);
+            color: white;
+        }
+
+        .pagination .page-link {
+            color: var(--teal-600);
+            border-color: var(--teal-200);
+        }
+
+        .pagination .page-item.active .page-link {
+            background-color: var(--teal-600);
+            border-color: var(--teal-600);
+        }
+
+        .pagination .page-link:hover {
+            background-color: var(--teal-100);
+            border-color: var(--teal-300);
+        }
+
+        /* Modal styling */
+        .modal-header {
+            background-color: var(--teal-600);
+            color: white;
+            border-bottom: none;
+            border-radius: 0.5rem 0.5rem 0 0;
+        }
+
+        .modal-content {
+            border-radius: 0.5rem;
+            border: none;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
+        }
+
+        .btn-close {
+            filter: invert(1);
+        }
+
+        /* Flash message styles */
+        #flash-message-container {
             position: fixed;
+            top: 60px;
+            left: 0;
             width: 100%;
-            top: 0;
-            z-index: 1000;
-            padding: 10px 20px;
+            z-index: 1050;
+            pointer-events: none;
         }
 
-        .logo-img {
-            max-width: 120px;
-            height: auto;
+        .flash-message {
+            font-size: 13px;
+            line-height: 1.2;
+            padding: 6px 16px;
+            margin: 0 auto 8px;
+            max-width: 500px;
+            border-radius: 0 0 8px 8px;
+            color: #fff;
+            pointer-events: auto;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+            user-select: none;
         }
 
-        .container {
-            margin-left: 100px;
-            margin-top: 60px;
-            padding: 20px;
+        .flash-message.alert-success {
+            background-color: var(--teal-500);
+        }
+        .flash-message.alert-danger {
+            background-color: var(--teal-red-500);
+        }
+        .flash-message.alert-warning {
+            background-color: var(--teal-brown-500);
+        }
+        .flash-message.alert-info {
+            background-color: var(--teal-400);
         }
 
+        .flash-message.fade-out {
+            transition: opacity 0.8s ease;
+            opacity: 0;
+        }
+        
+        /* NEW STYLES TO PREVENT BUTTON WRAPPING */
+        .action-buttons {
+            display: flex;
+            flex-wrap: nowrap;
+            gap: 0.4rem;
+            justify-content: center;
+        }
+        
+        .action-buttons .btn {
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+        
         @media (max-width: 768px) {
-            .container {
-                margin-left: 60px;
+            .table-responsive {
+                overflow-x: auto;
             }
-        }
-
-        @media (max-width: 480px) {
-            .container {
-                margin-left: 0px;
-            }
-            .logo-img {
-                max-width: 90px;
-                height: auto;
+            
+            .action-buttons {
+                flex-direction: row;
+                justify-content: flex-start;
             }
         }
     </style>
 </head>
 <body>
-    <nav class="navbar navbar-expand-lg navbar-dark">
-        <div class="container-fluid d-flex justify-content-between">
-            <a href="{% url 'dashboards:headteacher_dashboard' %}">
-                <img src="{% static 'edutrack logo official.png' %}" alt="Edutrack360 Logo" class="logo-img">
-            </a>
-        </div>
-    </nav>
 
-    <div class="container mt-5">
-        <h2 class="mb-4">Uploaded Result Files</h2>
+    {% include "school/partials/headteacher_sidebar.html" %}
+    
+    <div class="main-content">
+        <!-- Flash message container -->
+        <div id="flash-message-container" aria-live="polite" aria-atomic="true"></div>
+
+        <h2 class="mb-4"><i class="fas fa-file-alt me-2"></i>Uploaded Result Files</h2>
 
         <div class="table-responsive">
             <table class="table table-bordered table-hover align-middle">
-                <thead class="table-dark">
+                <thead>
                     <tr>
                         <th>Academic Year</th>
                         <th>Term</th>
@@ -83,7 +294,7 @@
                 </thead>
                 <tbody>
                     {% for file in page_obj %}
-                    <tr>
+                    <tr id="file-{{ forloop.counter }}">
                         <td>{{ file.academic_year }}</td>
                         <td>{{ file.term }}</td>
                         <td>{{ file.class_group__name }}</td>
@@ -99,31 +310,39 @@
                             {% endif %}
                         </td>
                         <td>
-                            {% if file.status != "Queried" %}
-                                <a href="{% url 'school:headteacher_view_result' file.year_slug file.term_slug file.subject__id file.class_group__id %}"
-                                class="btn btn-sm btn-outline-primary">View</a>
-                            {% else %}
-                                <button class="btn btn-sm btn-outline-secondary" disabled>View</button>
-                            {% endif %}
+                            <div class="action-buttons">
+                                {% if file.status != "Queried" %}
+                                    <a href="{% url 'school:headteacher_view_result' file.year_slug file.term_slug file.subject__id file.class_group__id %}"
+                                    class="btn btn-sm btn-outline-primary">
+                                        <i class="fas fa-eye me-1"></i>View
+                                    </a>
+                                {% else %}
+                                    <button class="btn btn-sm btn-outline-secondary" disabled>
+                                        <i class="fas fa-eye me-1"></i>View
+                                    </button>
+                                {% endif %}
 
-                            {% if file.status == "Pending" %}
-                                <form action="{% url 'school:submit_result' %}" method="POST" class="d-inline">
-                                    {% csrf_token %}
-                                    <input type="hidden" name="year" value="{{ file.year_slug }}">
-                                    <input type="hidden" name="term" value="{{ file.term_slug }}">
-                                    <input type="hidden" name="subject_id" value="{{ file.subject__id }}">
-                                    <input type="hidden" name="class_id" value="{{ file.class_group__id }}">
-                                    <button type="submit" class="btn btn-sm btn-success">Submit</button>
-                                </form>
+                                {% if file.status == "Pending" %}
+                                    <form action="{% url 'school:submit_result' %}" method="POST" class="d-inline submit-result-form" data-file-id="{{ forloop.counter }}">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="year" value="{{ file.year_slug }}">
+                                        <input type="hidden" name="term" value="{{ file.term_slug }}">
+                                        <input type="hidden" name="subject_id" value="{{ file.subject__id }}">
+                                        <input type="hidden" name="class_id" value="{{ file.class_group__id }}">
+                                        <button type="submit" class="btn btn-sm btn-success">
+                                            <i class="fas fa-check me-1"></i>Submit
+                                        </button>
+                                    </form>
 
-                                <button type="button"
-                                        class="btn btn-sm btn-warning"
-                                        data-bs-toggle="modal"
-                                        data-bs-target="#queryModal"
-                                        onclick="setQueryData('{{ file.year_slug }}', '{{ file.term_slug }}', '{{ file.subject__id }}', '{{ file.class_group__id }}')">
-                                    Query
-                                </button>
-                            {% endif %}
+                                    <button type="button"
+                                            class="btn btn-sm btn-warning"
+                                            data-bs-toggle="modal"
+                                            data-bs-target="#queryModal"
+                                            onclick="setQueryData('{{ file.year_slug }}', '{{ file.term_slug }}', '{{ file.subject__id }}', '{{ file.class_group__id }}')">
+                                        <i class="fas fa-question-circle me-1"></i>Query
+                                    </button>
+                                {% endif %}
+                            </div>
                         </td>
                     </tr>
                     {% endfor %}
@@ -133,10 +352,12 @@
 
         <!-- Pagination -->
         <nav>
-            <ul class="pagination">
+            <ul class="pagination justify-content-center">
                 {% if page_obj.has_previous %}
                     <li class="page-item">
-                        <a class="page-link" href="?page={{ page_obj.previous_page_number }}">Previous</a>
+                        <a class="page-link" href="?page={{ page_obj.previous_page_number }}">
+                            <i class="fas fa-chevron-left me-1"></i>Previous
+                        </a>
                     </li>
                 {% endif %}
                 <li class="page-item disabled">
@@ -144,7 +365,9 @@
                 </li>
                 {% if page_obj.has_next %}
                     <li class="page-item">
-                        <a class="page-link" href="?page={{ page_obj.next_page_number }}">Next</a>
+                        <a class="page-link" href="?page={{ page_obj.next_page_number }}">
+                            Next<i class="fas fa-chevron-right ms-1"></i>
+                        </a>
                     </li>
                 {% endif %}
             </ul>
@@ -155,10 +378,12 @@
     <div class="modal fade" id="queryModal" tabindex="-1" aria-labelledby="queryModalLabel" aria-hidden="true">
         <div class="modal-dialog">
             <div class="modal-content">
-                <form action="{% url 'school:query_result' %}" method="POST">
+                <form action="{% url 'school:query_result' %}" method="POST" id="queryForm">
                     {% csrf_token %}
                     <div class="modal-header">
-                        <h5 class="modal-title" id="queryModalLabel">Query Result Submission</h5>
+                        <h5 class="modal-title" id="queryModalLabel">
+                            <i class="fas fa-question-circle me-2"></i>Query Result Submission
+                        </h5>
                         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                     </div>
 
@@ -170,13 +395,18 @@
 
                         <div class="mb-3">
                             <label for="reason" class="form-label">Reason for Query</label>
-                            <textarea name="reason" id="reason" class="form-control" rows="4" required></textarea>
+                            <textarea name="reason" id="reason" class="form-control" rows="4" required 
+                                      placeholder="Please provide details about why you're querying this result submission..."></textarea>
                         </div>
                     </div>
 
                     <div class="modal-footer">
-                        <button type="submit" class="btn btn-danger">Send Query</button>
-                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-danger">
+                            <i class="fas fa-paper-plane me-1"></i>Send Query
+                        </button>
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                            <i class="fas fa-times me-1"></i>Cancel
+                        </button>
                     </div>
                 </form>
             </div>
@@ -186,6 +416,36 @@
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 
     <script>
+        // Flash message function
+        function showFlashMessage(msg, level = 'danger') {
+            const containerId = "flash-message-container";
+            let container = document.getElementById(containerId);
+
+            if (!container) {
+                container = document.createElement("div");
+                container.id = containerId;
+                container.style.position = "fixed";
+                container.style.top = "60px";
+                container.style.left = "0";
+                container.style.width = "100%";
+                container.style.zIndex = "1050";
+                document.body.prepend(container);
+            }
+
+            // Clear existing messages
+            container.innerHTML = "";
+
+            const flash = document.createElement("div");
+            flash.className = `flash-message alert alert-${level}`;
+            flash.textContent = msg;
+            container.appendChild(flash);
+
+            setTimeout(() => {
+                flash.classList.add("fade-out");
+                setTimeout(() => flash.remove(), 1000);
+            }, 4000);
+        }
+
         $(document).ready(function () {
             // Handle Submit Result
             $("form.submit-result-form").submit(function (event) {
@@ -205,46 +465,52 @@
                             var row = $("#file-" + fileId); // Get the row for this file
     
                             // Update the status badge to "Submitted"
-                            row.find(".status-badge").html('<span class="badge bg-success">Submitted</span>');
+                            row.find(".badge").removeClass("bg-secondary").addClass("bg-success").text("Submitted");
     
                             // Disable all buttons except the "View" button
                             row.find("button, form").prop("disabled", true); // Disable all buttons and forms
-                            row.find("button.btn-outline-primary").prop("disabled", false); // Enable only the "View" button
+                            row.find("a.btn-outline-primary").prop("disabled", false); // Enable only the "View" button
                             
                             // Update submit button text to "Submitted" and disable it
-                            submitButton.text("Submitted").prop("disabled", true);
+                            submitButton.html('<i class="fas fa-check me-1"></i>Submitted').prop("disabled", true);
+                            
+                            showFlashMessage("Result submitted successfully!", "success");
+                        } else {
+                            showFlashMessage("Failed to submit result. Please try again.", "danger");
+                            submitButton.prop("disabled", false);
                         }
                     },
                     error: function (response) {
-                        alert("An error occurred while submitting the result.");
+                        showFlashMessage("An error occurred while submitting the result.", "danger");
                         submitButton.prop("disabled", false); // Re-enable the submit button if there's an error
                     }
                 });
             });
     
             // Handle Query Submission (Modal)
-            $("form").submit(function (event) {
-                var form = $(this);
+            $("#queryForm").submit(function (event) {
                 event.preventDefault(); // Prevent form submission
     
-                var submitButton = form.find("button[type='submit']");
+                var submitButton = $(this).find("button[type='submit']");
                 submitButton.prop("disabled", true);
     
                 $.ajax({
-                    type: form.attr("method"),
-                    url: form.attr("action"),
-                    data: form.serialize(),
+                    type: $(this).attr("method"),
+                    url: $(this).attr("action"),
+                    data: $(this).serialize(),
                     success: function (response) {
                         if (response.success) {
-                            alert('Query successfully sent!');
+                            showFlashMessage('Query successfully sent!', 'success');
                             $('#queryModal').modal('hide'); // Close the modal after successful submission
+                            // Reset form
+                            $("#queryForm")[0].reset();
                         } else {
-                            alert('Failed to submit query. Please try again.');
+                            showFlashMessage('Failed to submit query. Please try again.', 'danger');
                         }
                         submitButton.prop("disabled", false); // Re-enable submit button
                     },
                     error: function () {
-                        alert("Error submitting the query.");
+                        showFlashMessage("Error submitting the query.", "danger");
                         submitButton.prop("disabled", false);
                     }
                 });

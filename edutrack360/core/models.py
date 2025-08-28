@@ -5,7 +5,9 @@ from django.utils.translation import gettext_lazy as _
 from django.db import models
 from django.conf import settings
 from django.utils import timezone
-from datetime import time
+from datetime import time, timedelta
+import datetime
+import holidays
 
 from django.contrib.auth.models import AbstractBaseUser, PermissionsMixin
 from django.db import models
@@ -13,6 +15,18 @@ from django.core.validators import MinLengthValidator, RegexValidator
 from django.core.exceptions import ValidationError
 from django.utils.translation import gettext_lazy as _
 from core.managers import UserManager  # Ensure you have a custom manager
+
+
+
+TERM_CHOICES = [
+    ('Term 1', 'Term 1'),
+    ('Term 2', 'Term 2'),
+    ('Term 3', 'Term 3'),
+]
+
+ACADEMIC_YEAR_CHOICES = [
+    (f"{year}/{year+1}", f"{year}/{year+1}") for year in range(2000, 2100)
+]
 
 
 class User(AbstractBaseUser, PermissionsMixin):
@@ -50,6 +64,19 @@ class User(AbstractBaseUser, PermissionsMixin):
     first_name = models.CharField(max_length=50, null=True, blank=True)
     middle_name = models.CharField(max_length=50, null=True, blank=True)
     last_name = models.CharField(max_length=50, null=True, blank=True)
+
+    SEX_CHOICES = [
+    ('male', 'Male'),
+    ('female', 'Female'),
+    ]
+    sex = models.CharField(
+        max_length=10,
+        choices=SEX_CHOICES,
+        null=True,
+        blank=True,
+        help_text="Gender of the user"
+    )
+
     district = models.ForeignKey(
         'core.District',
         on_delete=models.SET_NULL,
@@ -231,25 +258,35 @@ class School(models.Model):
 
 
 class Student(models.Model):
+    GENDER_CHOICES = [
+        ('Male', 'Male'),
+        ('Female', 'Female'),
+        ('Other', 'Other'),
+    ]
+
     first_name = models.CharField(max_length=50)
+    middle_name = models.CharField(max_length=50, blank=True, null=True)
     last_name = models.CharField(max_length=50)
-    class_group = models.ForeignKey(
-        'core.ClassGroup', 
-        on_delete=models.CASCADE,
-        blank=True, null=True, 
-        related_name='students'
-    )
+    date_of_birth = models.DateField(null=True, blank=True)
+    sex = models.CharField(max_length=6, choices=GENDER_CHOICES, null=True, blank=True)
+    admission_number = models.CharField(max_length=50, unique=True)
+    parent_contact = models.CharField(max_length=50, blank=True, null=True)
     school = models.ForeignKey(School, on_delete=models.CASCADE, related_name='students')
     circuit = models.ForeignKey(Circuit, on_delete=models.SET_NULL, null=True, blank=True, related_name='students')
     district = models.ForeignKey(District, on_delete=models.SET_NULL, null=True, blank=True, related_name='students')
 
     def __str__(self):
-        return f"{self.first_name} {self.last_name}"
+        full_name = f"{self.first_name} {self.middle_name + ' ' if self.middle_name else ''}{self.last_name}"
+        return full_name
 
     @property
     def department(self):
-        """Fetch department dynamically from the class_group."""
-        return self.class_group.department.all() if self.class_group else None
+        current_class = self.class_history.filter(is_current=True).first()
+        if current_class and current_class.class_group:
+            return current_class.class_group.department.all()
+        return None
+
+
 
 class Teacher(models.Model):
     user = models.OneToOneField(
@@ -431,10 +468,6 @@ class SchoolSubmission(models.Model):
     def __str__(self):
         return f"{self.school.name} - {self.status}"
 
-
-from django.utils import timezone
-from datetime import timedelta
-
 class Notification(models.Model):
     sender = models.ForeignKey(
         User, 
@@ -520,9 +553,6 @@ class PerformanceSummary(models.Model):
         related_name="performance_summaries"
     )
     term = models.CharField(max_length=20)
-    ACADEMIC_YEAR_CHOICES = [
-        (f"{year}/{year+1}", f"{year}/{year+1}") for year in range(2000, 2100)
-    ]
 
     academic_year = models.CharField(
         max_length=9,
@@ -539,10 +569,6 @@ class PerformanceSummary(models.Model):
 
 
 class ResultUploadDeadline(models.Model):
-    ACADEMIC_YEAR_CHOICES = [
-        (f"{year}/{year+1}", f"{year}/{year+1}") for year in range(2000, 2100)
-    ]
-
     district = models.ForeignKey(District, on_delete=models.CASCADE)
     
     term = models.CharField(max_length=20)
@@ -611,9 +637,8 @@ class Result(models.Model):
         ('Submitted', 'Submitted'),
         ('Queried', 'Queried')
     ]
-
     ACADEMIC_YEAR_CHOICES = [
-        (f"{year}/{year+1}", f"{year}/{year+1}") for year in range(2020, 2050)
+        (f"{year}/{year+1}", f"{year}/{year+1}") for year in range(2000, 2100)
     ]
 
     academic_year = models.CharField(
@@ -621,18 +646,21 @@ class Result(models.Model):
         choices=ACADEMIC_YEAR_CHOICES,
         default=f"{timezone.now().year}/{timezone.now().year+1}"
     )
+
     class_group = models.ForeignKey(
         'core.ClassGroup',
         on_delete=models.CASCADE,
         null=True, blank=True,
         related_name='results'
     )
+
     subject = models.ForeignKey(
         'core.Subject',
         on_delete=models.CASCADE,
         null=True, blank=True,
         related_name='results'
     )
+
     term = models.CharField(max_length=20)
     
     student = models.ForeignKey(
@@ -699,12 +727,6 @@ class Result(models.Model):
 
 
 class StudentMark(models.Model):
-    TERM_CHOICES = [
-        ('Term 1', 'Term 1'),
-        ('Term 2', 'Term 2'),
-        ('Term 3', 'Term 3'),
-    ]
-
     term = models.CharField(
         max_length=20,
         choices=TERM_CHOICES,
@@ -712,10 +734,6 @@ class StudentMark(models.Model):
         null=True,
         db_index=True
     )
-
-    ACADEMIC_YEAR_CHOICES = [
-        (f"{year}/{year+1}", f"{year}/{year+1}") for year in range(2000, 2100)
-    ]
 
     academic_year = models.CharField(
         max_length=9,
@@ -741,7 +759,7 @@ class StudentMark(models.Model):
         db_index=True
     )
 
-    department = models.ManyToManyField(  # Changed from ForeignKey to ManyToManyField
+    department = models.ManyToManyField(
         'core.Department',
         blank=True,
         related_name="marks"
@@ -755,10 +773,19 @@ class StudentMark(models.Model):
         related_name='marks'
     )
 
+    teacher = models.ForeignKey(  # ✅ New field
+        'core.User',  # or 'core.Teacher' if you prefer linking to Teacher model
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        limit_choices_to={'role': 'teacher'},
+        related_name='marks_given'
+    )
+
     mark = models.DecimalField(
         max_digits=5, 
         decimal_places=2, 
-        default=0.00  # Added default value
+        default=0.00
     )
 
     def __str__(self):
@@ -775,20 +802,130 @@ class StudentMark(models.Model):
     @property
     def district(self):
         return self.student.district
-    
-TERM_CHOICES = [
-    ('Term 1', 'Term 1'),
-    ('Term 2', 'Term 2'),
-    ('Term 3', 'Term 3'),
-]
 
-ACADEMIC_YEAR_CHOICES = [
-    (f"{year}/{year+1}", f"{year}/{year+1}") for year in range(2000, 2100)
-]
 
-from django.contrib.auth import get_user_model
+class TermConfig(models.Model):
+    academic_year = models.CharField(max_length=9, choices=ACADEMIC_YEAR_CHOICES)
+    term = models.CharField(max_length=10, choices=TERM_CHOICES)
+    start_date = models.DateField()
+    end_date = models.DateField()
+    school = models.ForeignKey(School, on_delete=models.CASCADE)
 
-User = get_user_model()
+    def __str__(self):
+        return f"{self.school.name} - {self.academic_year} {self.term}"
+
+    @property
+    def academic_weeks(self):
+        """
+        Returns a list of weeks (Mon–Fri) within the term.
+        Each week is a list of 5 dates.
+        """
+        weeks = []
+        current = self.start_date
+
+        # Align to Monday
+        while current.weekday() != 0:  # 0 = Monday
+            current += datetime.timedelta(days=1)
+
+        while current <= self.end_date:
+            week = []
+            for i in range(5):  # Mon–Fri
+                day = current + datetime.timedelta(days=i)
+                if day <= self.end_date:
+                    week.append(day)
+            if week:
+                weeks.append(week)
+            current += datetime.timedelta(days=7)
+
+        return weeks
+
+    @property
+    def student_register_marked_days(self):
+        """Number of distinct days student attendance was recorded in this term."""
+        return (
+            StudentAttendance.objects.filter(
+                academic_year=self.academic_year,
+                term=self.term,
+                date__range=(self.start_date, self.end_date),
+                class_id__school=self.school,
+            )
+            .values("date")
+            .distinct()
+            .count()
+        )
+
+    def save(self, *args, **kwargs):
+        super().save(*args, **kwargs)
+
+        # ✅ Remove old national holidays (refresh in case dates change)
+        self.holidays.filter(is_national=True).delete()
+
+        # ✅ Insert Ghana national holidays for this date range
+        gh_holidays = holidays.Ghana(
+            years=range(self.start_date.year, self.end_date.year + 1)
+        )
+
+        for date, name in gh_holidays.items():
+            if self.start_date <= date <= self.end_date:
+                Holiday.objects.get_or_create(
+                    termconfig=self,
+                    date=date,
+                    defaults={"description": name, "is_national": True},
+                )
+
+
+class Holiday(models.Model):
+    termconfig = models.ForeignKey(
+        TermConfig, on_delete=models.CASCADE, related_name="holidays"
+    )
+    date = models.DateField()
+    description = models.CharField(max_length=255, blank=True, null=True)
+    is_national = models.BooleanField(default=False)  # ✅ distinguish Ghana holidays
+
+    class Meta:
+        unique_together = ("termconfig", "date")
+        ordering = ["date"]
+
+    def clean(self):
+        if not (self.termconfig.start_date <= self.date <= self.termconfig.end_date):
+            raise ValidationError(
+                "Holiday date must be within the term start and end dates."
+            )
+
+        if Event.objects.filter(termconfig=self.termconfig, date=self.date).exists():
+            raise ValidationError("This date is already used for an Event in this term.")
+
+    def __str__(self):
+        kind = "National" if self.is_national else "Institutional"
+        return f"{self.description or 'Holiday'} - {self.date} ({kind})"
+
+
+class Event(models.Model):
+    termconfig = models.ForeignKey(
+        TermConfig, on_delete=models.CASCADE, related_name="events"
+    )
+    date = models.DateField()
+    description = models.CharField(max_length=255)
+
+    class Meta:
+        unique_together = ("termconfig", "date")
+        ordering = ["date"]
+
+    def clean(self):
+        if not (self.termconfig.start_date <= self.date <= self.termconfig.end_date):
+            raise ValidationError(
+                "Event date must be within the term start and end dates."
+            )
+
+        if Holiday.objects.filter(termconfig=self.termconfig, date=self.date).exists():
+            raise ValidationError("This date is already used for a Holiday in this term.")
+
+    def __str__(self):
+        return f"{self.description} - {self.date}"
+
+
+def ghana_today():
+    return timezone.localdate(timezone.now(), timezone=timezone.get_current_timezone())
 
 class TeacherAttendance(models.Model):
     teacher = models.ForeignKey(
@@ -796,7 +933,7 @@ class TeacherAttendance(models.Model):
         on_delete=models.CASCADE,
         related_name='attendance_records'
     )
-    date = models.DateField(default=timezone.now)
+    date = models.DateField(default=ghana_today)  # ✅ Always Ghana local date
     check_in_time = models.DateTimeField(null=True, blank=True)
     check_out_time = models.DateTimeField(null=True, blank=True)
     was_present = models.BooleanField(default=False)
@@ -805,7 +942,6 @@ class TeacherAttendance(models.Model):
     academic_year = models.CharField(max_length=9, choices=ACADEMIC_YEAR_CHOICES)
     term = models.CharField(max_length=20, choices=TERM_CHOICES)
 
-    # ✅ Confirmation logic
     confirmed_by_headteacher = models.ForeignKey(
         User,
         on_delete=models.SET_NULL,
@@ -823,19 +959,81 @@ class TeacherAttendance(models.Model):
         ordering = ['-date']
 
     def save(self, *args, **kwargs):
+        tz = timezone.get_current_timezone()
+
+        if self.check_in_time and timezone.is_naive(self.check_in_time):
+            self.check_in_time = timezone.make_aware(self.check_in_time, tz)
+
+        if self.check_out_time and timezone.is_naive(self.check_out_time):
+            self.check_out_time = timezone.make_aware(self.check_out_time, tz)
+
+        if self.confirmation_time and timezone.is_naive(self.confirmation_time):
+            self.confirmation_time = timezone.make_aware(self.confirmation_time, tz)
+
         if self.check_in_time:
             self.was_present = True
             self.is_late = self.check_in_time.time() > self.EXPECTED_ARRIVAL_TIME
         else:
             self.was_present = False
             self.is_late = False
+
         super().save(*args, **kwargs)
 
+        
+class StudentAttendance(models.Model):
+    student = models.ForeignKey(
+        Student,
+        on_delete=models.CASCADE,
+        related_name='attendance_records'
+    )
+    date = models.DateField(default=timezone.now)
+
+    was_present = models.BooleanField(default=False)
+
+    academic_year = models.CharField(
+        max_length=9,
+        choices=ACADEMIC_YEAR_CHOICES
+    )
+    term = models.CharField(
+        max_length=20,
+        choices=TERM_CHOICES
+    )
+
+    recorded_by = models.ForeignKey(
+        Teacher,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='student_attendance_records'
+    )
+
+    class_id = models.ForeignKey(
+        ClassGroup,
+        on_delete=models.CASCADE,
+        related_name='student_attendance'
+    )
+
+    class Meta:
+        unique_together = ('student', 'date', 'academic_year', 'term')
+        ordering = ['-date']
+
     def __str__(self):
-        if self.was_present:
-            return f"{self.teacher} - {self.date} - {'Late' if self.is_late else 'On Time'}"
-        else:
-            return f"{self.teacher} - {self.date} - Absent"
+        return f"{self.student} - {self.date} - {'Present' if self.was_present else 'Absent'}"
 
+class StudentClassHistory(models.Model):
+    student = models.ForeignKey(Student, on_delete=models.CASCADE, related_name='class_history')
+    class_group = models.ForeignKey(ClassGroup, on_delete=models.CASCADE, related_name='student_history')
+    
+    academic_year = models.CharField(
+        max_length=9,
+        choices=ACADEMIC_YEAR_CHOICES,
+        db_index=True
+    )
+    is_current = models.BooleanField(default=False)  # only one current per student
 
+    class Meta:
+        unique_together = ('student', 'academic_year')  # prevent duplicate year records
+
+    def __str__(self):
+        return f"{self.student} - {self.class_group} ({self.academic_year})"
 

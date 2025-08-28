@@ -2,309 +2,584 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Teacher Management</title>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-    <link rel="icon" type="image/png" href="{% static 'edu favicon.png' %}">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
-    <style>
-        body {
-            overflow: auto;
-            font-family: 'Calibri', sans-serif;
-            margin: 0;
-            background-color: #e0f7fa;
-            padding-top: 80px; /* Ensures content doesn't overlap with navbar */
-        }
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Teacher Management</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css">
+  <link rel="stylesheet" href="{% static 'css/dashboard.css' %}">
+  <link rel="icon" type="image/png" href="{% static 'edu favicon.png' %}">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
+  <style>
+    :root {
+      --teal-50: #e0f2f1;
+      --teal-100: #b2dfdb;
+      --teal-200: #80cbc4;
+      --teal-300: #4db6ac;
+      --teal-400: #26a69a;
+      --teal-500: #009688;
+      --teal-600: #00897b;
+      --teal-700: #00796b;
+      --teal-800: #00695c;
+      --teal-900: #004d40;
+      --teal-red: #ff6b6b;
+      --teal-brown: #8d6e63;
+      --color-success: #28a745;
+      --color-danger: #dc3545;
+    }
+    body {
+      background: #f9fcfc;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      color: #004d4d;
+      min-height: 100vh;
+      margin: 0;
+      padding: 0;
+    }
 
-        .navbar {
-            background-color: #003a3b;
-            color: white;
-            position: fixed;
-            width: 100%;
-            top: 0;
-            z-index: 1000;
-            padding: 10px 20px;
-        }
+    #flash-message-container {
+      position: fixed;
+      top: 50px;
+      left: 0;
+      width: 100%;
+      z-index: 1050;
+      margin: 0;
+      padding: 0;
+      pointer-events: none;
+    }
+    .custom-flash-message {
+      font-size: 13px;
+      line-height: 1.2;
+      padding: 6px 16px;
+      margin: 0 auto 8px;
+      max-width: 500px;
+      border-radius: 0 0 8px 8px;
+      color: #fff;
+      pointer-events: auto;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+      user-select: none;
+      display: flex;
+      align-items: center;
+    }
+    .custom-flash-message.success {
+      background-color: var(--color-success);
+    }
+    .custom-flash-message.error {
+      background-color: var(--color-danger);
+    }
+    .custom-flash-message.fade-out {
+      transition: opacity 0.8s ease;
+      opacity: 0;
+    }
+    .custom-flash-message svg {
+      margin-right: 12px;
+      flex-shrink: 0;
+    }
 
-        .logo-img {
-            max-width: 120px;
-            height: auto;
-        }
+    .dot-present { color: green; font-weight: bold; font-size: 18px; }
+    .dot-absent { color: red; font-weight: bold; font-size: 18px; }
+    table td, table th { padding: 6px 10px; text-align: center; }
 
-        .navbar-icons {
-            display: flex;
-            align-items: center;
-            gap: 20px;
-        }
+    .bg-teal {
+      background-color: var(--teal-700) !important;
+      color: #fff;
+    }
 
-        .container {
-            max-width: 800px;
-            margin: auto;
-            padding: 20px;
-            background: white;
-            border-radius: 5px;
-            box-shadow: 0 0 10px rgba(0,0,0,0.1);
-        }
+    .modal-content {
+      font-family: 'Segoe UI', sans-serif;
+      font-size: 14px;
+      transition: transform 0.3s ease-in-out;
+      border: none;
+      border-radius: 8px;
+      box-shadow: 0 5px 20px rgba(0,0,0,0.1);
+    }
 
-        .btn-custom {
-            font-size: 16px;
-        }
+    .modal-body p {
+      margin: 0;
+    }
 
-        .template-container {
-            border-top: 1px solid #ccc;
-            padding-top: 20px;
-        }
+    .template-container {
+      border-top: 1px solid #eee;
+      padding-top: 20px;
+    }
 
-        .btn-custom {
-            padding: 12px 24px;
-            font-size: 18px;
-            font-weight: bold;
-            border-radius: 12px;
-            border: none;
-            transition: all 0.3s ease-in-out;
-            box-shadow: 0 5px 10px rgba(0, 0, 0, 0.15);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 8px;
-        }
+    /* Button Styles */
+    .btn-group {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
 
-        .btn-group {
-            display: flex;
-            gap: 10px; /* Adjust spacing between buttons */
-        }
+    .btn-custom {
+      padding: 12px 20px;
+      font-size: 16px;
+      font-weight: 600;
+      border-radius: 8px;
+      border: none;
+      transition: all 0.3s ease;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-width: 120px;
+      white-space: nowrap;
+      text-align: center;
+    }
 
+    .btn-custom:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 5px 15px rgba(0,0,0,0.15);
+    }
 
-        .alert {
-            position: fixed;
-            top: 20px;
-            left: 50%;
-            transform: translateX(-50%) translateY(0);
-            z-index: 1000;
-            width: 50%;
-            text-align: center;
-            font-weight: bold;
-            opacity: 0;
-            transition: all 0.3s ease-in-out;
-        }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--teal-500), var(--teal-700));
+      color: white;
+    }
 
-        .btn-custom:hover {
-            transform: translateY(-3px);
-            box-shadow: 0 8px 15px rgba(0, 0, 0, 0.2);
-        }
+    .btn-secondary {
+      background: linear-gradient(135deg, var(--teal-400), var(--teal-600));
+      color: white;
+    }
 
-        .btn-primary {
-            background: linear-gradient(135deg, #007bff, #0056b3);
-            color: white;
-        }
+    .btn-success {
+      background: linear-gradient(135deg, var(--teal-300), var(--teal-500));
+      color: white;
+    }
 
-        .btn-secondary {
-            background: linear-gradient(135deg, #6c757d, #545b62);
-            color: white;
-        }
+    .btn-custom.active {
+      box-shadow: inset 0 2px 5px rgba(0,0,0,0.2);
+      transform: none;
+    }
 
-        .btn-success {
-            background: linear-gradient(135deg, #28a745, #1e7e34);
-            color: white;
-        }
+    /* Card Styles */
+    .card {
+      border: none;
+      border-radius: 10px;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+      transition: transform 0.3s ease, box-shadow 0.3s ease;
+    }
 
-        .text-center {
-            display: flex;
-            justify-content: center;
-            gap: 20px;
-            flex-wrap: wrap;
-        }
-        @media (max-width: 768px) {
-            .logo-img {
-                max-width: 100px;
-                
-            }
-        }
+    .card:hover {
+      transform: translateY(-5px);
+      box-shadow: 0 8px 25px rgba(0,0,0,0.12);
+    }
 
-        @media (max-width: 480px) {
-            .logo-img {
-                max-width: 80px;   
-            }
-        }
-    </style>
+    /* Form Styles */
+    .form-control, .form-select {
+      border: 1px solid var(--teal-100);
+      border-radius: 6px;
+      padding: 10px 15px;
+      transition: all 0.3s ease;
+    }
+
+    .form-control:focus, .form-select:focus {
+      border-color: var(--teal-300);
+      box-shadow: 0 0 0 3px rgba(0,150,136,0.2);
+    }
+
+    /* Bulk Upload Dropzone */
+    .dropzone {
+      border: 2px dashed var(--teal-200);
+      border-radius: 8px;
+      padding: 30px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      background-color: rgba(0,150,136,0.05);
+      margin-bottom: 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .dropzone:hover, .dropzone.dragover {
+      background-color: rgba(0,150,136,0.1);
+      border-color: var(--teal-400);
+    }
+
+    .dropzone i {
+      font-size: 48px;
+      color: var(--teal-400);
+    }
+
+    .dropzone-text {
+      margin: 0;
+      color: var(--teal-700);
+      font-weight: 500;
+    }
+
+    .dropzone-subtext {
+      font-size: 14px;
+      color: var(--teal-500);
+      margin: 0;
+    }
+
+    .file-info {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .file-info i {
+      color: var(--teal-500);
+    }
+
+    /* Responsive Adjustments */
+    @media (max-width: 768px) {
+      .btn-group {
+        flex-direction: column;
+        width: 100%;
+      }
+      
+      .btn-custom {
+        width: 100%;
+        padding: 12px;
+      }
+      
+      .dropzone {
+        padding: 20px;
+      }
+    }
+  </style>
 </head>
 <body>
+{% include "school/partials/headteacher_sidebar.html" %}
+  <div class="main-content">
+  <div id="flash-message-container" aria-live="polite" aria-atomic="true"></div>
 
-    <!-- Fixed Navbar -->
-    <nav class="navbar navbar-expand-lg navbar-dark">
-        <div class="container-fluid d-flex justify-content-between">
-            <a href="{% url 'dashboards:headteacher_dashboard' %}">
-                <img src="{% static 'edutrack logo official.png' %}" alt="Edutrack360 Logo" class="logo-img">
-            </a>
-    </nav>
+  <div class="d-flex justify-content-center mb-4">
+    <div class="btn-group">
+      <button class="btn btn-primary btn-custom active" id="manualUploadBtn">
+        <i class="fas fa-user-plus"></i> Manual Upload
+      </button>
+      <button class="btn btn-secondary btn-custom" id="bulkUploadBtn">
+        <i class="fas fa-file-import"></i> Bulk Upload
+      </button>
+      <button class="btn btn-success btn-custom" id="templateDownloadBtn">
+        <i class="fas fa-file-download"></i> Download Template
+      </button>
+    </div>
+  </div>
 
-    <main class="container mt-4">
-        <div id="notification" class="alert d-none" role="alert"></div>
+  <!-- Manual Registration -->
+<div id="manualSection" class="card p-4 shadow-sm">
+  <h4 class="mb-4" style="color: var(--teal-700);"><i class="fas fa-user-edit me-2"></i>Teacher Registration</h4>
+  <form id="manualForm">
+    {% csrf_token %}
+    <div class="row">
+      <div class="col-md-6 mb-3">
+        <input class="form-control" name="first_name" placeholder="First Name" required>
+      </div>
+      <div class="col-md-6 mb-3">
+        <input class="form-control" name="last_name" placeholder="Last Name" required>
+      </div>
 
-        <div class="d-flex justify-content-center mb-4">
-            <div class="btn-group">
-                <button id="manualUploadButton" class="btn btn-primary active">📄 Manual Upload</button>
-                <button id="bulkUploadButton" class="btn btn-secondary">📂 Bulk Upload</button>
-                <button id="downloadTemplateButton" class="btn btn-success">⬇️ Download Template</button>
-            </div>
-        </div>
-        
-        <div id="templateContainer" class="template-container">
-            <!-- Dynamic Templates will be loaded here -->
-        </div>
-    </main>
-    <script>
-        document.addEventListener("DOMContentLoaded", function () {
-            attachButtonListeners();
-        });
+      <div class="col-md-6 mb-3">
+        <input class="form-control" name="staff_id" placeholder="Staff ID" required>
+      </div>
 
-        // Get CSRF token from the form or cookies
-        function getCSRFToken() {
-            let token = document.querySelector('[name=csrfmiddlewaretoken]')?.value;
-            if (!token) {
-                token = document.cookie
-                    .split('; ')
-                    .find(row => row.startsWith('csrftoken='))?.split('=')[1] || '';
-            }
-            return token;
+      <div class="col-md-6 mb-3">
+        <input class="form-control" name="license_number" placeholder="License Number" required>
+      </div>
+
+      <div class="col-md-6 mb-3">
+        <select class="form-select" name="sex" required>
+          <option value="">Select Sex</option>
+          <option value="Male">Male</option>
+          <option value="Female">Female</option>
+        </select>
+      </div>
+
+      <div class="col-md-6 mb-3">
+        <input type="email" class="form-control" name="email" placeholder="Email" required>
+      </div>
+
+      <div class="col-md-6 mb-3">
+        <input type="text" class="form-control" name="phone_number" placeholder="Phone Number" required>
+      </div>
+
+      <div class="col-md-6 mb-3">
+        <input type="password" class="form-control" name="password1" placeholder="Password" required>
+      </div>
+
+      <div class="col-md-6 mb-3">
+        <input type="password" class="form-control" name="password2" placeholder="Confirm Password" required>
+      </div>
+    </div>
+
+    <button type="submit" class="btn btn-primary btn-custom mt-4">
+      <i class="fas fa-save me-2"></i>Register Teacher
+    </button>
+  </form>
+</div>
+
+  <!-- Bulk Upload -->
+  <div id="bulkSection" class="card p-4 shadow-sm d-none">
+    <h4 class="mb-4" style="color: var(--teal-700);"><i class="fas fa-users me-2"></i>Bulk Teacher Upload</h4>
+    <div class="dropzone" id="bulkDropzone">
+      <i class="fas fa-cloud-upload-alt"></i>
+      <p class="dropzone-text" id="dropzoneText">Drag & drop your file here</p>
+      <p class="dropzone-subtext">or click to browse files (CSV or Excel)</p>
+      <div class="file-info d-none" id="fileInfo">
+        <i class="fas fa-file"></i>
+        <span id="fileName"></span>
+      </div>
+    </div>
+    <form id="bulkForm" enctype="multipart/form-data" class="d-none">
+      {% csrf_token %}
+      <input type="file" name="file" id="bulkFileInput" accept=".csv,.xlsx,.xls" required>
+    </form>
+    <div class="d-flex justify-content-end mt-3">
+      <button type="submit" form="bulkForm" class="btn btn-success btn-custom" id="uploadBtn" disabled>
+        <i class="fas fa-upload me-2"></i>Upload File
+      </button>
+    </div>
+  </div>
+
+  <!-- Template Download -->
+  <div id="templateSection" class="card p-4 shadow-sm d-none">
+    <h4 class="mb-4" style="color: var(--teal-700);"><i class="fas fa-file-alt me-2"></i>Download Template</h4>
+    <div class="d-flex justify-content-center gap-3">
+      <button class="btn btn-primary btn-custom" onclick="downloadFile('/school/download-teacher-template/csv', 'bulk_teacher_upload_template.csv')">
+        <i class="fas fa-file-csv me-2"></i>CSV Template
+      </button>
+      <button class="btn btn-success btn-custom" onclick="downloadFile('/school/download-teacher-template/excel', 'bulk_teacher_upload_template.xlsx')">
+        <i class="fas fa-file-excel me-2"></i>Excel Template
+      </button>
+    </div>
+  </div>
+</div>
+
+<script src="https://code.jquery.com/jquery-3.6.4.min.js"></script>
+<script>
+  function showFlashMessage(message, type = "success") {
+    const container = $("#flash-message-container");
+
+    const icons = {
+      success: `
+        <svg xmlns="http://www.w3.org/2000/svg"
+            width="20" height="20" fill="currentColor"
+            viewBox="0 0 16 16" class="me-2">
+          <path d="M8 0a8 8 0 1 0 0 16A8 8 0 0 0 8 0zm3.707 5.293a1 1 0 0 1 0 1.414l-4.25 4.25a1 1 0 0 1-1.414 0l-2.25-2.25a1 1 0 1 1 1.414-1.414L7 8.586l3.543-3.543a1 1 0 0 1 1.414 0z"/>
+        </svg>`,
+      error: `
+        <svg xmlns="http://www.w3.org/2000/svg"
+            width="20" height="20" fill="white"
+            viewBox="0 0 16 16">
+          <path fill="white"
+                d="M8 0a8 8 0 1 0 0 16A8 8 0 0 0 8 0zm3.354 10.646a.5.5 0 0 1-.708.708L8 8.707l-2.646 2.647a.5.5 0 0 1-.708-.708L7.293 8 4.646 5.354a.5.5 0 1 1 .708-.708L8 7.293l2.646-2.647a.5.5 0 0 1 .708.708L8.707 8l2.647 2.646z"/>
+        </svg>`
+    };
+
+    const icon = icons[type] || icons.success;
+
+    const alert = $(`
+      <div class="custom-flash-message ${type}">
+        ${icon}
+        <span>${message}</span>
+      </div>
+    `);
+
+    container.html(alert);
+
+    setTimeout(() => {
+      alert.addClass("fade-out");
+      setTimeout(() => alert.remove(), 1000);
+    }, 5000);
+  }
+
+  // Section toggling
+  function toggleSection(sectionId) {
+    $("#manualSection, #bulkSection, #templateSection").addClass("d-none");
+    $(sectionId).removeClass("d-none");
+    $(".btn-group .btn").removeClass("active");
+  }
+
+  $("#manualUploadBtn").click(() => {
+    toggleSection("#manualSection");
+    $("#manualUploadBtn").addClass("active");
+  });
+
+  $("#bulkUploadBtn").click(() => {
+    toggleSection("#bulkSection");
+    $("#bulkUploadBtn").addClass("active");
+  });
+
+  $("#templateDownloadBtn").click(() => {
+    toggleSection("#templateSection");
+    $("#templateDownloadBtn").addClass("active");
+  });
+
+  // Manual form submission
+  $("#manualForm").submit(function (e) {
+    e.preventDefault();
+    const submitBtn = $(this).find("button[type='submit']");
+    submitBtn.prop('disabled', true).html('<i class="fas fa-spinner fa-spin me-2"></i>Registering...');
+
+    $.ajax({
+      url: "{% url 'school:manual_upload' %}",
+      method: "POST",
+      data: $(this).serialize(),
+      headers: { "X-CSRFToken": "{{ csrf_token }}" },
+      success: function (res) {
+        showFlashMessage(res.message || "Teacher registered successfully!", "success");
+        $("#manualForm")[0].reset();
+      },
+      error: function (xhr) {
+        let errorMsg = "Registration failed";
+        if (xhr.responseJSON) {
+          if (xhr.responseJSON.message) {
+            errorMsg = xhr.responseJSON.message;
+          } else if (xhr.responseJSON.error) {
+            errorMsg = xhr.responseJSON.error;
+          } else if (xhr.responseJSON.errors) {
+            errorMsg = Object.values(xhr.responseJSON.errors).join("<br>");
+          }
         }
+        showFlashMessage(errorMsg, "error");
+      },
+      complete: function() {
+        submitBtn.prop('disabled', false).html('<i class="fas fa-save me-2"></i>Register Teacher');
+      }
+    });
+  });
 
-        // Show notification with auto-hide
-        function showNotification(message, type = "info") {
-            const notification = document.getElementById("notification");
-            if (!notification) return;
+  // Bulk upload dropzone functionality
+  const dropzone = document.getElementById('bulkDropzone');
+  const fileInput = document.getElementById('bulkFileInput');
+  const dropzoneText = document.getElementById('dropzoneText');
+  const fileInfo = document.getElementById('fileInfo');
+  const fileName = document.getElementById('fileName');
+  const uploadBtn = document.getElementById('uploadBtn');
 
-            notification.textContent = message;
-            notification.className = `alert alert-${type} fade show`;
-            notification.style.opacity = "1";
-            notification.style.transform = "translateX(-50%) translateY(0)";
-            notification.classList.remove("d-none");
+  // Click handler for dropzone
+  dropzone.addEventListener('click', () => {
+    fileInput.click();
+  });
 
-            setTimeout(() => {
-                notification.style.opacity = "0";
-                notification.style.transform = "translateX(-50%) translateY(-10px)";
-                setTimeout(() => notification.classList.add("d-none"), 300);
-            }, 5000);
-        }
+  // File input change handler
+  fileInput.addEventListener('change', (e) => {
+    if (e.target.files.length) {
+      const file = e.target.files[0];
+      updateFileDisplay(file.name);
+    } else {
+      resetFileDisplay();
+    }
+  });
 
-        // Load manual upload form dynamically
-        function loadManualUploadForm() {
-            const container = document.getElementById("templateContainer");
-            if (!container) return;
+  // Drag and drop handlers
+  ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+    dropzone.addEventListener(eventName, preventDefaults, false);
+  });
 
-            container.innerHTML = `
-                <h2 class="text-center">Manual Upload</h2>
-                <form id="manualUploadForm" action="/school/manual/upload/" method="POST" class="p-3 border rounded">
-                    <input type="hidden" name="csrfmiddlewaretoken" value="${getCSRFToken()}">
-                    <input type="hidden" name="role" value="teacher">  
-                    <div class="mb-3"><label class="form-label">Staff ID:</label><input type="text" class="form-control" name="staff_id" required></div>
-                    <div class="mb-3"><label class="form-label">License Number:</label><input type="text" class="form-control" name="license_number" required></div>
-                    <div class="mb-3"><label class="form-label">First Name:</label><input type="text" class="form-control" name="first_name" required></div>
-                    <div class="mb-3"><label class="form-label">Last Name:</label><input type="text" class="form-control" name="last_name" required></div>
-                    <div class="mb-3"><label class="form-label">Email:</label><input type="email" class="form-control" name="email" required></div>
-                    <div class="mb-3"><label class="form-label">Phone Number:</label><input type="text" class="form-control" name="phone_number" required></div>
-                    <div class="mb-3"><label class="form-label">Password:</label><input type="password" class="form-control" name="password1" required></div>
-                    <div class="mb-3"><label class="form-label">Confirm Password:</label><input type="password" class="form-control" name="password2" required></div>
-                    <button type="submit" class="btn btn-success w-100">Upload</button>
-                </form>
-            `;
+  function preventDefaults(e) {
+    e.preventDefault();
+    e.stopPropagation();
+  }
 
-            attachManualUploadFormListener();
-        }
+  ['dragenter', 'dragover'].forEach(eventName => {
+    dropzone.addEventListener(eventName, highlight, false);
+  });
 
-        // Attach event listener for manual upload form
-        function attachManualUploadFormListener() {
-            document.getElementById("manualUploadForm")?.addEventListener("submit", async function (event) {
-                event.preventDefault();
-                await handleFormSubmit(this, "Manual Upload successful! The user is assigned as a teacher.", "Manual Upload failed.");
-            });
-        }
+  ['dragleave', 'drop'].forEach(eventName => {
+    dropzone.addEventListener(eventName, unhighlight, false);
+  });
 
-        // Load bulk upload form dynamically
-        function loadBulkUploadForm() {
-            document.getElementById("templateContainer").innerHTML = `
-                <h2 class="text-center">Bulk Upload</h2>
-                <form id="bulkUploadForm" action="/school/bulk/upload-teachers/" method="POST" enctype="multipart/form-data" class="p-3 border rounded">
-                    <input type="hidden" name="csrfmiddlewaretoken" value="${getCSRFToken()}">
-                    <div class="mb-3"><label class="form-label">Upload CSV File:</label><input type="file" class="form-control" name="file" accept=".csv,.xls,.xlsx" required></div>
-                    <button type="submit" class="btn btn-success w-100">Upload</button>
-                </form>
-            `;
+  function highlight() {
+    dropzone.classList.add('dragover');
+  }
 
-            attachBulkUploadFormListener();
-        }
+  function unhighlight() {
+    dropzone.classList.remove('dragover');
+  }
 
-        // Attach event listener for bulk upload form
-        function attachBulkUploadFormListener() {
-            document.getElementById("bulkUploadForm")?.addEventListener("submit", async function (event) {
-                event.preventDefault();
-                await handleFormSubmit(this, "Bulk Upload successful! Teachers have been assigned.", "Bulk Upload failed.");
-            });
-        }
+  dropzone.addEventListener('drop', handleDrop, false);
 
-        // Handle form submissions via AJAX
-        async function handleFormSubmit(form, successMessage, errorMessage) {
-            const formData = new FormData(form);
-            showNotification("Processing request...", "info");
-
-            try {
-                const response = await fetch(form.action, {
-                    method: "POST",
-                    body: formData,
-                    credentials: "same-origin",
-                    headers: {
-                        "X-CSRFToken": getCSRFToken(),
-                    },
-                });
-
-                const result = await response.json();
-                console.log("Server Response:", result); // Debugging
-
-                if (response.ok) {
-                    showNotification(successMessage, "success");
-                    form.reset();
-                } else {
-                    let errorMsg = result.errors ? Object.values(result.errors).join(', ') : errorMessage;
-                    showNotification(errorMsg, "danger");
-                }
-            } catch (error) {
-                console.error("Error:", error); // Debugging
-                showNotification("An error occurred. Please try again.", "danger");
-            }
-        }
-
-        // Attach button event listeners
-        function attachButtonListeners() {
-            document.getElementById("manualUploadButton")?.addEventListener("click", () => loadManualUploadForm());
-            document.getElementById("bulkUploadButton")?.addEventListener("click", () => loadBulkUploadForm());
-            document.getElementById("downloadTemplateButton")?.addEventListener("click", () => loadDownloadTemplate());
-        }
-
-        // Load download template options
-        function loadDownloadTemplate() {
-            document.getElementById("templateContainer").innerHTML = `
-                <h2 class="text-center">Download Template</h2>
-                <p class="text-center">Click below to download the template:</p>
-                <div class="d-flex justify-content-center gap-2">
-                    <button class="btn btn-primary" onclick="downloadFile('/school/download-teacher-template/csv', 'bulk_teacher_upload_template.csv')">CSV Template</button>
-                    <button class="btn btn-success" onclick="downloadFile('/school/download-teacher-template/excel', 'bulk_teacher_upload_template.xlsx')">Excel Template</button>
-                </div>
-            `;
-        }
-
-        // Download file helper function
-        function downloadFile(url, filename) {
-            const link = document.createElement("a");
-            link.href = url;
-            link.download = filename;
-            document.body.appendChild(link);
-            link.click();
-            document.body.removeChild(link);
-        }
-
-
-    </script>
+  function handleDrop(e) {
+    const dt = e.dataTransfer;
+    const files = dt.files;
     
+    if (files.length) {
+      fileInput.files = files;
+      updateFileDisplay(files[0].name);
+    }
+  }
+
+  function updateFileDisplay(filename) {
+    dropzoneText.textContent = "Selected file:";
+    fileInfo.classList.remove('d-none');
+    fileName.textContent = filename;
+    uploadBtn.disabled = false;
+  }
+
+  function resetFileDisplay() {
+    dropzoneText.textContent = "Drag & drop your file here";
+    fileInfo.classList.add('d-none');
+    uploadBtn.disabled = true;
+  }
+
+  // Bulk form submission
+  $("#bulkForm").submit(function (e) {
+    e.preventDefault();
+    const formData = new FormData(this);
+    const uploadBtn = $("#uploadBtn");
+    uploadBtn.prop('disabled', true).html('<i class="fas fa-spinner fa-spin me-2"></i>Uploading...');
+
+    $.ajax({
+      url: "{% url 'school:bulk_upload_teachers' %}",
+      method: "POST",
+      data: formData,
+      processData: false,
+      contentType: false,
+      headers: { "X-CSRFToken": "{{ csrf_token }}" },
+      success: function (res) {
+        let msg = res.message || "Bulk upload completed successfully!";
+        if (res.skipped_entries && res.skipped_entries.length) {
+          msg += "<br><strong>Skipped entries:</strong><br>" + 
+                 res.skipped_entries.slice(0, 5).join("<br>");
+          if (res.skipped_entries.length > 5) {
+            msg += `<br>...and ${res.skipped_entries.length - 5} more`;
+          }
+        }
+        showFlashMessage(msg, "success");
+        $("#bulkForm")[0].reset();
+        resetFileDisplay();
+      },
+      error: function (xhr) {
+        let errorMsg = "Upload failed. Please check your file and try again.";
+        if (xhr.responseJSON) {
+          if (xhr.responseJSON.message) {
+            errorMsg = xhr.responseJSON.message;
+          } else if (xhr.responseJSON.error) {
+            errorMsg = xhr.responseJSON.error;
+          } else if (xhr.responseJSON.errors) {
+            errorMsg = Object.entries(xhr.responseJSON.errors)
+              .map(([field, errors]) => `${field}: ${Array.isArray(errors) ? errors.join(', ') : errors}`)
+              .join('<br>');
+          }
+        } else if (xhr.responseText) {
+          errorMsg = xhr.responseText;
+        }
+        showFlashMessage(errorMsg, "error");
+      },
+      complete: function() {
+        uploadBtn.prop('disabled', false).html('<i class="fas fa-upload me-2"></i>Upload File');
+      }
+    });
+  });
+
+  // Download template helper
+  function downloadFile(url, filename) {
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  }
+</script>
 </body>
 </html>

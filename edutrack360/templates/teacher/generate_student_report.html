@@ -1,0 +1,275 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student Report Card Generator</title>
+    <link rel="stylesheet" href="{% static 'css/dashboard.css' %}">
+    <link rel="icon" type="image/png" href="{% static 'edu favicon.png' %}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <style>
+        /* --- CSS remains unchanged from your previous version --- */
+        :root { --primary:#2a9d8f;--secondary:#e63946;--accent1:#f4a261;--accent2:#e9c46a;--light:#f1faee;--dark:#264653;--border:#ddd;--shadow:rgba(0,0,0,.1);}
+        *{margin:0;padding:0;box-sizing:border-box;font-family: 'Poppins', 'Segoe UI', sans-serif;;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+        .filter-panel,.control-panel{background:white;padding:12px 15px;border-radius:6px;box-shadow:0 3px 10px rgba(0,0,0,0.1);display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center;margin-bottom:8px;}
+        .filter-group{display:flex;align-items:center;gap:8px;}
+        .filter-label{font-weight:600;font-size:14px;color:var(--dark);white-space:nowrap;}
+        .filter-select,select{padding:6px 10px;border:1px solid var(--border);border-radius:5px;background:white;font-size:13px;min-width:120px;}
+        .button{padding:8px 12px;border:none;border-radius:5px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:5px;transition:all 0.3s ease;font-size:13px;}
+        .button-primary{background:var(--primary);color:white;}.button-primary:hover{background:#23867a;transform:translateY(-2px);}
+        .button-secondary{background:var(--accent1);color:white;}.button-secondary:hover{background:#e69147;transform:translateY(-2px);}
+        .student-selector{display:flex;gap:6px;align-items:center;}
+        .report-card{width:21cm;min-height:29.7cm;background:white;box-shadow:0 4px 15px var(--shadow);border-radius:6px;overflow:hidden;padding:1.2cm 1.5cm;position:relative;margin:0 auto;}
+        .header{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;padding-bottom:10px;border-bottom:2px solid var(--primary);}
+        .logo{width:60px;height:60px;display:flex;align-items:center;justify-content:center;border:2px solid var(--primary);border-radius:50%;font-size:10px;text-align:center;padding:4px;color:var(--primary);font-weight:bold;}
+        .school-info{text-align:center;flex-grow:1;padding:0 12px;}
+        .school-name{font-size:18px;color:var(--primary);margin-bottom:3px;font-weight:700;}
+        .school-motto{font-size:11px;color:var(--dark);font-style:italic;}
+        .report-title{font-size:16px;color:var(--dark);margin:6px 0;text-transform:uppercase;letter-spacing:0.5px;}
+        .academic-info{display:flex;flex-wrap:wrap;justify-content:space-between;margin-bottom:12px;font-size:12px;}
+        .academic-info div{margin-bottom:5px;}
+        .info-line{display:flex;justify-content:space-between;width:100%;margin-bottom:3px;}
+        .student-info{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:12px;background:var(--light);padding:10px;border-radius:5px;font-size:12px;}
+        .info-item{display:flex;}
+
+        .info-label{font-weight:600;min-width:100px;color:var(--dark);font-size:12px;}
+        .info-value{color:#444;font-size:12px;}
+        .table-header{display:grid;grid-template-columns:2.8fr 0.8fr 0.8fr 0.8fr 0.8fr 1.2fr;background:var(--primary);color:white;padding:7px 8px;border-top-left-radius:5px;border-top-right-radius:5px;font-weight:600;font-size:12px;}
+        .subject-row{display:grid;grid-template-columns:2.8fr 0.8fr 0.8fr 0.8fr 0.8fr 1.2fr;padding:6px 8px;border-bottom:1px solid var(--border);align-items:center;font-size:12px;}
+        .subject-row:nth-child(even){background-color:#f9f9f9;}
+        .subject-name{font-weight:500;font-size:12px;}
+        .score-cell{text-align:center;font-size:12px;}
+        .summary{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;font-size:12px;}
+        .summary-box{background:var(--light);padding:8px;border-radius:5px;}
+        .summary-title{font-size:13px;color:var(--primary);margin-bottom:5px;font-weight:600;border-bottom:1px solid var(--border);padding-bottom:3px;}
+        .summary-item{display:flex;justify-content:space-between;margin-bottom:3px;font-size:12px;}
+        .teacher-comments{background:white;padding:8px;border-radius:5px;box-shadow:0 1px 4px var(--shadow);margin-bottom:12px;font-size:12px;}
+        .comments-content{min-height:50px;border:1px dashed var(--border);border-radius:5px;padding:6px;font-style:italic;color:#555;font-size:12px;}
+        .signatures {
+    display: flex;
+    justify-content: space-between; /* push left & right apart */
+    margin-top: 40px;
+    font-size: 12px;
+}
+
+.signature-box {
+    text-align: center;
+    width: 200px; /* fixed width for neatness */
+}
+
+.signature-line {
+    width: 100%;
+    height: 1px;
+    background: var(--dark);
+    margin: 3px 0;
+}
+
+        .signature-label{font-size:11px;color:var(--dark);}
+        .footer{text-align:center;margin-top:10px;padding-top:6px;border-top:1px solid var(--border);color:#777;font-size:11px;}
+        .grade-badge{display:inline-block;padding:2px 5px;border-radius:8px;font-size:10px;font-weight:600;}
+        .grade-A{background-color:#2a9d8f;color:white;}.grade-B{background-color:#8ac926;color:white;}
+        .grade-C{background-color:#f4a261;color:white;}.grade-D{background-color:#e9c46a;color:black;}
+        .grade-F{background-color:#e63946;color:white;}
+        .status-message{padding:8px 12px;border-radius:5px;background-color:#d4edda;color:#155724;font-size:14px;margin-top:10px;display:none;}
+        .school-name {
+            text-transform: uppercase;
+            font-weight: bold;
+            font-size: 20px; /* optional */
+        }
+
+    </style>
+</head>
+<!-- teacher/generate_student_report.html -->
+
+<body>
+    {% if request.user.teacher_profile.class_teacher_profile_set.exists %}
+        {% include "teacher/partials/sidebar_class_teacher.html" %}
+    {% elif request.user.teacher_profile.subject_teacher_profile_set.exists %}
+        {% include "teacher/partials/sidebar_subject_teacher.html" %}
+    {% endif %}
+
+    <div class="main-content">
+        <div class="filter-panel">
+            <div class="filter-group">
+                <span class="filter-label">Academic Year:</span>
+                <select class="filter-select" id="yearFilter"></select>
+            </div>
+            <div class="filter-group">
+                <span class="filter-label">Term:</span>
+                <select class="filter-select" id="termFilter"></select>
+            </div>
+            <div class="filter-group">
+                <span class="filter-label">Class:</span>
+                <select class="filter-select" id="classFilter" required>
+                    <option value="">Select Class</option>
+                    {% for c in assigned_classes %}
+                        <option value="{{ c.id }}">{{ c.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+        </div>
+
+        <div class="control-panel">
+            <div class="student-selector">
+                <label for="studentSelect">Select Student:</label>
+                <select id="studentSelect" required>
+                    <option value="">Select Student</option>
+                </select>
+            </div>
+            <div class="buttons">
+                <button id="downloadBtn" class="button button-primary">
+                    <i class="fas fa-download"></i> Download PDF
+                </button>
+            </div>
+        </div>
+
+        <div id="statusMessage" class="status-message"></div>
+
+        <div id="reportCard" class="report-card">
+            {% include "teacher/partials/_report_card_partial.html" %}
+        </div>
+    </div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const reportCard = document.getElementById('reportCard');
+    const downloadBtn = document.getElementById('downloadBtn');
+    const studentSelect = document.getElementById('studentSelect');
+    const yearFilter = document.getElementById('yearFilter');
+    const termFilter = document.getElementById('termFilter');
+    const classFilter = document.getElementById('classFilter');
+    const statusMessage = document.getElementById('statusMessage');
+
+    async function loadFilters() {
+        try {
+            const response = await fetch("/teacher/available-terms/");
+            if (!response.ok) throw new Error("Failed to fetch available terms");
+            const data = await response.json();
+
+            yearFilter.innerHTML = "";
+            data.academic_years.forEach(year => {
+                const option = document.createElement("option");
+                option.value = year;
+                option.textContent = year;
+                if (year === data.selected_academic_year) option.selected = true;
+                yearFilter.appendChild(option);
+            });
+
+            termFilter.innerHTML = "";
+            data.terms.forEach(term => {
+                const option = document.createElement("option");
+                option.value = term;
+                option.textContent = term;
+                if (term === data.selected_term) option.selected = true;
+                termFilter.appendChild(option);
+            });
+
+        } catch (err) {
+            console.error("Error loading academic years & terms:", err);
+        }
+    }
+
+    async function updateReport() {
+        const year = yearFilter.value;
+        const term = termFilter.value;
+        const classId = classFilter.value;
+        const studentId = studentSelect.value;
+
+        if (!studentId) return;
+
+        statusMessage.textContent = "Loading report data...";
+        statusMessage.style.display = "block";
+
+        try {
+            const params = new URLSearchParams({
+                academic_year: year,
+                term: term,
+                class_id: classId,
+                student: studentId
+            });
+            const response = await fetch(`/teacher/generate-student-report/?${params.toString()}`, {
+                headers: { 'X-Requested-With': 'XMLHttpRequest' }
+            });
+            if (!response.ok) throw new Error("Failed to fetch report data");
+            const data = await response.json();
+
+            if (data.html) {
+                reportCard.innerHTML = data.html;
+            } else {
+                reportCard.innerHTML = "<p>No report data available.</p>";
+            }
+
+            statusMessage.textContent = "Report loaded successfully.";
+            setTimeout(() => { statusMessage.style.display = 'none'; }, 3000);
+
+        } catch (err) {
+            console.error(err);
+            statusMessage.textContent = "Error loading report data. Please try again.";
+            setTimeout(() => { statusMessage.style.display = 'none'; }, 5000);
+        }
+    }
+
+    async function fetchStudents() {
+        const classId = classFilter.value;
+        const year = yearFilter.value;
+
+        if (!classId || !year) {
+            studentSelect.innerHTML = '<option value="">Select Student</option>';
+            return;
+        }
+
+        try {
+            const response = await fetch(`/teacher/students/${classId}/?academic_year=${encodeURIComponent(year)}`);
+            if (!response.ok) throw new Error("Failed to fetch students");
+            const data = await response.json();
+            const students = data.students || [];
+
+            studentSelect.innerHTML = '<option value="">Select Student</option>';
+            students.forEach(s => {
+                const option = document.createElement('option');
+                option.value = s.id;
+                option.textContent = s.name;
+                studentSelect.appendChild(option);
+            });
+        } catch (err) {
+            console.error("Error loading students:", err);
+            studentSelect.innerHTML = '<option value="">Select Student</option>';
+        }
+    }
+
+    yearFilter.addEventListener('change', fetchStudents);
+    classFilter.addEventListener('change', fetchStudents);
+    termFilter.addEventListener('change', updateReport);
+    studentSelect.addEventListener('change', updateReport);
+
+    downloadBtn.addEventListener('click', function() {
+        const originalText = downloadBtn.innerHTML;
+        downloadBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Generating PDF...';
+        downloadBtn.disabled = true;
+
+        const opt = {
+            margin: [0.3,0.3,0.3,0.3],
+            filename: 'student_report_card.pdf',
+            image: { type: 'jpeg', quality: 1.0 },
+            html2canvas: { scale: 3, useCORS: true, letterRendering: true },
+            jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait', compress: false }
+        };
+
+        html2pdf().set(opt).from(reportCard).save().then(() => {
+            downloadBtn.innerHTML = originalText;
+            downloadBtn.disabled = false;
+        }).catch(err => {
+            console.error(err);
+            downloadBtn.innerHTML = originalText;
+            downloadBtn.disabled = false;
+            alert('Error generating PDF. Please try again.');
+        });
+    });
+
+    loadFilters().then(fetchStudents);
+});
+</script>
+</body>
+</html>

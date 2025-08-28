@@ -1,0 +1,85 @@
+<!-- teacher/_report_card_partial.html -->
+
+<div class="header">
+    <div class="logo">SCHOOL LOGO</div>
+    <div class="school-info">
+        <div class="school-name">{{ user.school|upper }}</div>
+        <div class="school-motto">"Knowledge, Excellence, Integrity"</div>
+        <div class="report-title">STUDENT TERMLY REPORT</div>
+    </div>
+    <div class="logo">SCHOOL LOGO</div>
+</div>
+
+<div class="academic-info">
+    <div class="info-line">
+        <div><strong>Academic Year:</strong> <span>{{ term.academic_year }}</span></div>
+        <div><strong>Term:</strong> <span>{{ term.number }}</span></div>
+        <div><strong>Class Size:</strong> <span>{{ term_details.enrollment }}</span></div>
+    </div>
+    <div class="info-line">
+        <div><strong>Term Begin:</strong> <span>{{ term_details.term_begin }}</span></div>
+        <div><strong>Vacation Date:</strong> <span>{{ term_details.vacation_date }}</span></div>
+        <div><strong>Next Term Begins:</strong> <span>.............................</span></div>
+    </div>
+</div>
+
+
+<div class="student-info">
+    <div class="info-item"><div class="info-label">Student Name:</div><div class="info-value">{{ student.name }}</div></div>
+    <div class="info-item"><div class="info-label">Class:</div><div class="info-value">{{ student.class }}</div></div>
+    <div class="info-item"><div class="info-label">Admission Number:</div><div class="info-value">{{ student.roll_number }}</div></div>
+    <div class="info-item"><div class="info-label">Date of Birth:</div><div class="info-value">{{ student.dob }}</div></div>
+    <div class="info-item"><div class="info-label">Attendance:</div><div class="info-value">{{ student.attendance }}%</div></div>
+    <div class="info-item"><div class="info-label">Class Teacher:</div><div class="info-value">{{ student.class_teacher }}</div></div>
+</div>
+
+<div class="subjects-container">
+    <div class="table-header">
+        <div>Subject</div><div>Class Score</div><div>Exam Score</div><div>Total</div><div>Rank</div><div>Remark</div>
+    </div>
+    <div id="subjectsList">
+        {% for subject in subjects %}
+            <div class="subject-row">
+                <div>{{ subject.subject }}</div>
+                <div>{{ subject.class_score }}</div>
+                <div>{{ subject.exam_score }}</div>
+                <div>{{ subject.total }}</div>
+                <div>{{ subject.rank }}</div>
+                <div>{{ subject.remark }}</div>
+            </div>
+        {% empty %}
+            <div>No subjects data available.</div>
+        {% endfor %}
+    </div>
+</div>
+
+<div class="summary">
+    <div class="summary-box">
+        <div class="summary-title">ACADEMIC SUMMARY</div>
+        <div class="summary-item"><span>Total Marks:</span> <span>{{ summary.total_marks }}</span></div>
+        <div class="summary-item"><span>Percentage:</span> <span>{{ summary.percentage }}%</span></div>
+        <div class="summary-item"><span>Class Rank:</span> <span>{{ summary.class_rank }}</span></div>
+        <div class="summary-item"><span>Grade Average:</span> <span>{{ summary.grade_average }}</span></div>
+    </div>
+    <div class="summary-box">
+        <div class="summary-title">BEHAVIORAL ASSESSMENT</div>
+        <div class="summary-item"><span>Class Participation:</span> <span id="behaviorParticipation"></span></div>
+        <div class="summary-item"><span>Homework Completion:</span> <span id="behaviorHomework"></span></div>
+        <div class="summary-item"><span>Group Collaboration:</span> <span id="behaviorGroup"></span></div>
+        <div class="summary-item"><span>Punctuality:</span> <span id="behaviorPunctuality"></span></div>
+    </div>
+</div>
+
+<div class="teacher-comments">
+    <div class="summary-title">CLASS TEACHER'S COMMENTS</div>
+    <div class="comments-content">{{ comment }}</div>
+</div>
+
+<div class="signatures">
+    <div class="signature-box"><div class="signature-line"></div><div class="signature-label">Class Teacher</div></div>
+    <div class="signature-box"><div class="signature-line"></div><div class="signature-label">Parent/Guardian</div></div>
+</div>
+
+<div class="footer">
+    <p>© {{ term.academic_year }} {{user.school}}</p>
+</div>

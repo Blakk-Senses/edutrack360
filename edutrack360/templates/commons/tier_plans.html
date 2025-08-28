@@ -1,0 +1,723 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Homepage</title>
+    <link rel="icon" type="image/png" href="{% static 'edu favicon.png' %}">
+  <style>
+    
+    * {
+  margin: 0; padding: 0; box-sizing: border-box;
+  font-family: 'Segoe UI', sans-serif;
+}
+
+body {
+  color: #333;
+  background: #f9fafa;
+  line-height: 1.6;
+}
+
+/* Navbar */
+.navbar {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 1rem 5%;
+  background: white; box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+}
+.navbar nav a {
+  margin-left: 20px;
+  text-decoration: none;
+  color: #333;
+  font-weight: 500;
+}
+
+
+.logo {
+  font-size: 1.5rem; font-weight: bold;
+}
+.logo span {
+  color: #009688; /* teal */
+}
+.logo-img-small {
+    max-width: 150px;
+    max-height: 60px;
+    height: auto;
+    display: inline-block;
+    margin: 0 auto;
+    vertical-align: middle;
+}
+/* Compact sidebar on medium screens */
+@media (max-width: 992px) {
+    .logo-img-small {
+        max-width: 72px;
+    }
+}
+
+/* Mobile: convert sidebar to topbar */
+@media (max-width: 768px) {
+    :root {
+        --topbar-height: 64px;
+    }
+    .logo-img-small {
+        max-width: 92px;
+        max-height: 42px;
+    }
+
+}
+
+/* Very small screens */
+@media (max-width: 420px) {
+    .logo-img-small {
+        max-width: 70px;
+    }
+    
+}
+
+.img-small {
+    max-width: 150px;
+    max-height: 60px;
+    height: auto;
+    display: inline-block;
+    margin: 0 auto;
+    vertical-align: middle;
+}
+.navbar nav a {
+  margin-left: 20px; text-decoration: none; color: #333; font-weight: 500;
+}
+.btn-outline {
+  padding: 6px 14px; border: 1px solid #009688; border-radius: 4px;
+  color: #009688; transition: 0.3s;
+}
+.btn-outline:hover {
+  background: #009688; color: white;
+}
+
+/* Hero Section */
+.hero {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 4rem 5%; 
+  background: linear-gradient(135deg, #009688, #26a69a, #80cbc4);
+  background-size: 400% 400%;
+  animation: gradientMove 10s ease infinite;
+  color: white;
+}
+@keyframes gradientMove {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+.hero-text {
+  max-width: 50%;
+}
+.hero-text h1 {
+  font-size: 2.8rem; margin-bottom: 1rem; font-weight: 700;
+}
+.hero-text p {
+  margin-bottom: 1.5rem; font-size: 1.1rem;
+}
+.cta-buttons a {
+  margin-right: 1rem;
+}
+.btn-primary, .btn-secondary {
+  padding: 10px 20px; border-radius: 6px; font-weight: bold; text-decoration: none;
+}
+.btn-primary {
+  background: linear-gradient(135deg, #004d40, #009688);
+  color: white; border: none;
+  transition: 0.3s;
+}
+.btn-primary:hover {
+  background: linear-gradient(135deg, #00796b, #004d40);
+  box-shadow: 0 4px 15px rgba(0, 150, 136, 0.4);
+}
+.btn-secondary {
+  background: rgba(255,255,255,0.2);
+  color: white;
+}
+.btn-secondary:hover {
+  background: rgba(255,255,255,0.35);
+}
+.hero-image img {
+  max-width: 400px; width: 100%;
+  transition: transform 0.6s ease;
+}
+.hero-image img:hover {
+  transform: scale(1.05);
+}
+
+/* Features Section */
+.features {
+  padding: 3rem 5%;
+}
+.features h2 {
+  text-align: center; margin-bottom: 2rem; color: #004d40;
+}
+.feature-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: 1.5rem;
+}
+.feature-card {
+  background: white; padding: 1.5rem; border-radius: 8px;
+  box-shadow: 0 2px 8px rgba(0,150,136,0.1);
+  transition: transform 0.3s ease, box-shadow 0.3s ease;
+}
+.feature-card:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 6px 18px rgba(0,150,136,0.2);
+}
+
+/* Plans Section (REPLACED by Template #2 content, namespaced) */
+.plans {
+  padding: 3rem 5%;
+}
+
+/* Header row: title on left, toggle on far right */
+.plans .plans-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1rem;
+  flex-wrap: wrap;
+}
+.plans .plans-header-row h2 {
+  color: #004d40;
+  margin: 0;
+  font-size: 1.6rem;
+}
+
+/* Keep the namespaced v2 styles but update toggle spacing so it sits right of the heading */
+.plans-v2-wrapper {
+  /* local design tokens scoped to plans area */
+  --muted: #516865;
+  --free-a: #dff7f6; --free-b: #bfeef0; --free-border: #4fd8cb; --free-cta: linear-gradient(90deg,#16b5a0,#0f7a69);
+  --basic-a:#ffe3e9; --basic-b:#ffb6d2; --basic-border:#ff6e9a; --basic-cta: linear-gradient(90deg,#ff6e9a,#ff3f7a);
+  --standard-a:#e6ffea; --standard-b:#b9ffd6; --standard-border:#2fd78f; --standard-cta: linear-gradient(90deg,#2fd78f,#16998a);
+  --advanced-a:#efe6ff; --advanced-b:#d2b6ff; --advanced-border:#8d6dff; --advanced-cta: linear-gradient(90deg,#8d6dff,#6b4bff);
+  --premium-a:#fff4e6; --premium-b:#ffd6a6; --premium-border:#ffb66f; --premium-cta: linear-gradient(90deg,#ffb66f,#ff8f3a);
+  --glass: rgba(255,255,255,0.86);
+  --glass-border: rgba(255,255,255,0.6);
+  --shadow: 0 14px 42px rgba(6,44,39,0.06);
+  position: relative;
+}
+
+/* blob decoration inside the plans area */
+.plans-v2-wrapper .bg-blobs{
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+}
+.plans-v2-wrapper .blob{position:absolute;border-radius:50%;filter:blur(40px);opacity:0.25}
+.plans-v2-wrapper .blob.a{width:360px;height:360px;left:-80px;top:40px;background:linear-gradient(135deg,#bfeef0,#a6f0dc)}
+.plans-v2-wrapper .blob.b{width:260px;height:260px;right:-60px;top:80px;background:linear-gradient(135deg,#ffd6a6,#ffe3e9);opacity:0.22}
+.plans-v2-wrapper .blob.c{width:200px;height:200px;left:120px;bottom:-80px;background:linear-gradient(135deg,#e6ffea,#d2b6ff);opacity:0.18}
+
+/* inner container */
+.plans-v2-wrapper .plans-inner {
+  position: relative;
+  z-index: 1;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 1rem;
+}
+
+/* billing toggle (remove center auto margin so it can live at right of header) */
+.plans-v2-wrapper .billing-toggle{display:inline-flex;gap:6px;padding:6px;border-radius:999px;background:rgba(11,96,82,0.06);border:1px solid rgba(11,96,82,0.05); margin: 0; }
+.plans-v2-wrapper .billing-toggle button{border:0;background:transparent;padding:8px 12px;border-radius:999px;cursor:pointer;font-weight:700;color:var(--muted)}
+.plans-v2-wrapper .billing-toggle button.active{color:#0f7a69;background:linear-gradient(180deg, rgba(22,153,138,0.08), rgba(22,153,138,0.03));box-shadow: inset 0 1px rgba(255,255,255,0.5)}
+
+/* grid of cards */
+.plans-v2-wrapper .plans-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:18px;align-items:stretch}
+.plans-v2-wrapper .card{
+  position:relative;border-radius:14px;padding:18px;background:var(--glass);border:2px solid var(--glass-border);
+  box-shadow:var(--shadow);min-width:0;transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease;
+}
+.plans-v2-wrapper .card:hover{transform:translateY(-8px);box-shadow:0 26px 60px rgba(6,44,39,0.09)}
+
+/* color accents */
+.plans-v2-wrapper .card.free{ border-color: var(--free-border); }
+.plans-v2-wrapper .card.basic{ border-color: var(--basic-border); }
+.plans-v2-wrapper .card.standard{ border-color: var(--standard-border); }
+.plans-v2-wrapper .card.advanced{ border-color: var(--advanced-border); }
+.plans-v2-wrapper .card.premium{ border-color: var(--premium-border); }
+
+/* frosted header backgrounds */
+.plans-v2-wrapper .card::before{ content:"";position:absolute;left:12px;right:12px;top:12px;height:72px;border-radius:12px;z-index:-1;filter:blur(8px);opacity:0.98 }
+.plans-v2-wrapper .card.free::before{ background:linear-gradient(135deg,var(--free-a),var(--free-b)); top:10px; height:68px; left:10px; right:10px; border-radius:10px; }
+.plans-v2-wrapper .card.basic::before{ background:linear-gradient(135deg,var(--basic-a),var(--basic-b)); top:10px; height:68px; left:10px; right:10px; border-radius:10px; }
+.plans-v2-wrapper .card.standard::before{ background:linear-gradient(135deg,var(--standard-a),var(--standard-b)); top:10px; height:68px; left:10px; right:10px; border-radius:10px; }
+.plans-v2-wrapper .card.advanced::before{ background:linear-gradient(135deg,var(--advanced-a),var(--advanced-b)); top:10px; height:68px; left:10px; right:10px; border-radius:10px; }
+.plans-v2-wrapper .card.premium::before{ background:linear-gradient(135deg,var(--premium-a),var(--premium-b)); top:10px; height:68px; left:10px; right:10px; border-radius:10px; }
+
+.plans-v2-wrapper .card-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.plans-v2-wrapper .plan-title{font-weight:800;font-size:15px;color:#052f2d}
+.plans-v2-wrapper .price{margin-top:6px;font-weight:900;font-size:20px;color:#052f2d;display:flex;gap:8px;align-items:baseline}
+.plans-v2-wrapper .price .curr{font-size:14px;color:var(--muted);font-weight:700}
+.plans-v2-wrapper .desc{color:var(--muted);font-size:13px;margin-top:6px}
+
+/* features: remove solid colored 'dot' backgrounds — keep subtle outlined bullet */
+.plans-v2-wrapper .features{margin-top:12px;display:flex;flex-direction:column;gap:10px;list-style:none;padding:0;color:#042f2d;font-size:13px}
+.plans-v2-wrapper .features li{display:flex;gap:10px;align-items:flex-start}
+.plans-v2-wrapper .dot{
+  width:12px;height:12px;border-radius:50%;flex:0 0 12px;margin-top:5px;
+  /* removed gradient fills and shadows to avoid 'background' feel */
+  background: transparent !important;
+  box-shadow: none !important;
+  border: 1px solid rgba(4,47,45,0.08);
+}
+/* override darker color names so they don't show as filled */
+.plans-v2-wrapper .card.free .dot,
+.plans-v2-wrapper .card.basic .dot,
+.plans-v2-wrapper .card.standard .dot,
+.plans-v2-wrapper .card.advanced .dot,
+.plans-v2-wrapper .card.premium .dot {
+  background: transparent !important;
+  box-shadow: none !important;
+  border: 1px solid rgba(4,47,45,0.08);
+}
+
+/* CTA full-width */
+.plans-v2-wrapper .card-foot{margin-top:14px;display:block}
+.plans-v2-wrapper .card .cta{ display:inline-flex; align-items:center; justify-content:center; gap:10px; padding:12px 16px; border-radius:10px; cursor:pointer; border:0; font-weight:800; font-size:14px; transition:transform .12s; width:100%; box-sizing:border-box; }
+.plans-v2-wrapper .card.free .cta{ background: var(--free-cta); color:#fff; box-shadow: 0 10px 28px rgba(16,120,109,0.12) }
+.plans-v2-wrapper .card.basic .cta{ background: var(--basic-cta); color:#fff; box-shadow:0 10px 28px rgba(255,80,140,0.12) }
+.plans-v2-wrapper .card.standard .cta{ background: var(--standard-cta); color:#fff; box-shadow:0 10px 28px rgba(20,150,110,0.12) }
+.plans-v2-wrapper .card.advanced .cta{ background: var(--advanced-cta); color:#fff; box-shadow:0 10px 28px rgba(80,60,255,0.12) }
+.plans-v2-wrapper .card.premium .cta{ background: var(--premium-cta); color:#fff; box-shadow:0 10px 28px rgba(255,140,50,0.12) }
+.plans-v2-wrapper .card .cta:active{ transform: translateY(1px) }
+
+/* responsive tweaks for the namespaced area */
+@media (max-width:1180px){ .plans-v2-wrapper .plans-grid{grid-template-columns:repeat(3,1fr)} .plans-v2-wrapper .hero-graphic{display:none} }
+@media (max-width:820px){ .plans-v2-wrapper .plans-grid{grid-template-columns:repeat(2,1fr)} }
+@media (max-width:560px){
+  .plans-v2-wrapper .plans-grid{grid-template-columns:1fr}
+  .plans-v2-wrapper header{flex-direction:column;align-items:flex-start;gap:12px}
+  .plans-v2-wrapper .card::before{left:12px;right:12px}
+}
+
+/* ensure the namespaced wrapper doesn't overlap other sections visually */
+.plans-v2-wrapper { padding-top: 1rem; padding-bottom: 0.5rem; }
+
+/* small helper to align the toggle to the far right */
+.plans-v2-wrapper .controls { display:flex; justify-content:flex-end; align-items:center; gap:12px; }
+
+/* Mobile: stack heading and toggle */
+@media (max-width: 760px) {
+  .plans .plans-header-row {
+    flex-direction: column;
+    align-items: center; /* center horizontally */
+    gap: 10px;
+  }
+  .plans-v2-wrapper .controls {
+    justify-content: center; /* center toggle horizontally */
+  }
+}
+
+/* Scroll Animation - kept from template */
+.animate-on-scroll {
+  opacity: 0;
+  transform: translateY(40px);
+  transition: opacity 0.8s ease-out, transform 0.8s ease-out;
+}
+.animate-on-scroll.visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* Footer */
+footer {
+  text-align: center; padding: 1rem; background: #004d40; color: white;
+  margin-top: 2rem;
+}
+/* For each plan card, set the bullet color to match the accent */
+
+.plans-v2-wrapper .card.free .features li .dot {
+  border-color: var(--free-border);
+  background-color: var(--free-border);
+}
+
+.plans-v2-wrapper .card.basic .features li .dot {
+  border-color: var(--basic-border);
+  background-color: var(--basic-border);
+}
+
+.plans-v2-wrapper .card.standard .features li .dot {
+  border-color: var(--standard-border);
+  background-color: var(--standard-border);
+}
+
+.plans-v2-wrapper .card.advanced .features li .dot {
+  border-color: var(--advanced-border);
+  background-color: var(--advanced-border);
+}
+
+.plans-v2-wrapper .card.premium .features li .dot {
+  border-color: var(--premium-border);
+  background-color: var(--premium-border);
+}
+@media (max-width: 600px) {
+  .hero {
+    flex-direction: column; /* stack vertically */
+    align-items: flex-start; /* align text to left */
+  }
+
+  .hero-image {
+    display: none; /* hide hero image */
+  }
+
+  .hero-text {
+    max-width: 100%; /* take full width */
+    margin-bottom: 1rem;
+  }
+
+  .cta-buttons {
+    display: flex; /* make buttons inline */
+    gap: 1rem;
+    flex-wrap: nowrap;
+  }
+
+  .cta-buttons a {
+    flex: 1; /* buttons fill the line evenly */
+    text-align: center;
+  }
+}
+@media (max-width: 420px) {
+  .hero {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 2rem 5%;
+  }
+
+  .hero-image {
+    display: none;
+  }
+
+  .hero-text {
+    max-width: 100%;
+  }
+
+  .cta-buttons {
+    display: flex;
+    gap: 1rem;
+    flex-wrap: nowrap;
+  }
+
+  .cta-buttons a {
+    flex: 1 1 auto;
+    white-space: nowrap;
+  }
+}
+
+
+
+  </style>
+
+</head>
+<body>
+
+  <!-- Navbar -->
+  <header class="navbar">
+    <div class="logo">
+        <a href="{% url 'homepage' %}">
+            <img src="{% static 'edutrack official green.png' %}" alt="Edutrack360 Logo" class="logo-img-small">
+        </a>
+    </div>
+    <nav>
+      <a href="#plans">Plans</a>
+      <a href="#features">Features</a>
+      <a href="{% url 'login' %}" class="btn-outline">Login</a>
+    </nav>
+  </header>
+
+  <!-- Hero Section -->
+  <section class="hero animate-on-scroll">
+    <div class="hero-text">
+      <h1>Manage Your School, Smarter.</h1>
+      <p>Edutrack360 brings all stakeholders of education together in one simple platform.</p>
+      <div class="cta-buttons">
+        <a href="#plans" class="btn-primary">View Plans</a>
+        <a href="{% url 'login' %}" class="btn-secondary">Login</a>
+      </div>
+    </div>
+    <div class="hero-image">
+      <img src="{% static 'IMG_0505(1).JPG'}" alt="Edutrack360 Dashboard"/>
+    </div>
+  </section>
+
+  <!-- Features Section -->
+  <section class="features animate-on-scroll" id="features">
+    <h2>Why Choose Edutrack360?</h2>
+    <div class="feature-grid">
+      <div class="feature-card">
+        <h3>Role-Based Dashboards</h3>
+        <p>Headteachers, teachers, and admin staff each get tools tailored to their needs.</p>
+      </div>
+      <div class="feature-card">
+        <h3>Centralized Data</h3>
+        <p>Track attendance, performance, and reports in one secure place.</p>
+      </div>
+      <div class="feature-card">
+        <h3>Seamless Communication</h3>
+        <p>Connect everyone in your school with built-in messaging and announcements.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Plans Section (REPLACED by Template #2 content, namespaced) -->
+  <section class="plans animate-on-scroll" id="plans">
+
+    <!-- header row: title (left) + toggle (far right) -->
+    <div class="plans-header-row">
+      <h2>Choose Your Plan</h2>
+
+      <div class="plans-v2-wrapper" aria-label="Plans V2 container" style="flex:0 0 auto; width:auto;">
+        <!-- decorative blobs -->
+        <div class="bg-blobs" aria-hidden="true">
+          <div class="blob a"></div>
+          <div class="blob b"></div>
+          <div class="blob c"></div>
+        </div>
+
+        <div class="plans-inner" style="display:flex; align-items:center; gap:12px;">
+          <div class="controls">
+            <div class="billing-toggle" role="tablist" aria-label="Billing toggle">
+              <button class="billing-btn active" data-billing="monthly" aria-selected="true">Monthly</button>
+              <button class="billing-btn" data-billing="yearly" aria-selected="false">Yearly <span style="margin-left:8px;font-weight:800;color:#16998a;font-size:12px">Save 20%</span></button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- now the plans grid under the header row -->
+    <div class="plans-v2-wrapper" aria-label="Plans V2 container - grid">
+      <div class="plans-inner">
+
+        <!-- Plans grid (namespaced) -->
+        <section class="plans-grid" aria-label="Plans grid">
+
+          <!-- Free -->
+          <article class="card free" data-plan="free" data-accent="#16b5a0" tabindex="0" role="button" aria-pressed="false" aria-label="Free plan">
+            <div class="card-head">
+              <div class="plan-title">Free</div>
+            </div>
+
+            <div class="card-body">
+              <div class="price"><span class="curr">GHS 0</span><span class="period">/mo</span></div>
+              <div class="desc">Attendance & basic registers to get started.</div>
+
+              <ul class="features">
+                <li><span class="dot" aria-hidden="true"></span> Teacher attendance (manual)</li>
+                <li><span class="dot" aria-hidden="true"></span> Student attendance (single class)</li>
+                <li><span class="dot" aria-hidden="true"></span> Basic punctuality logs</li>
+              </ul>
+            </div>
+
+            <div class="card-foot">
+              <button class="cta" data-action="goto" data-plan="free" data-accent="#16b5a0">Get Started</button>
+            </div>
+          </article>
+
+          <!-- Basic -->
+          <article class="card basic" data-plan="basic" data-accent="#ff6e9a" tabindex="0" role="button" aria-pressed="false" aria-label="Basic plan">
+            <div class="card-head">
+              <div class="plan-title">Basic</div>
+            </div>
+
+            <div class="card-body">
+              <div class="price"><span class="curr">GHS 120</span><span class="period">/mo</span></div>
+              <div class="desc">Digital registers, teacher dashboards and reporting.</div>
+
+              <ul class="features">
+                <li><span class="dot" aria-hidden="true"></span> Teacher attendance & punctuality dashboards</li>
+                <li><span class="dot" aria-hidden="true"></span> Mark register & class attendance</li>
+                <li><span class="dot" aria-hidden="true"></span> Student attendance reports</li>
+              </ul>
+            </div>
+
+            <div class="card-foot">
+              <button class="cta" data-action="goto" data-plan="basic" data-accent="#ff6e9a">Choose</button>
+            </div>
+          </article>
+
+          <!-- Standard -->
+          <article class="card standard recommended" data-plan="standard" data-accent="#2fd78f" tabindex="0" role="button" aria-pressed="true" aria-label="Standard plan">
+            <div class="card-head">
+              <div class="plan-title">Standard</div>
+            </div>
+
+            <div class="card-body">
+              <div class="price"><span class="curr">GHS 320</span><span class="period">/mo</span></div>
+              <div class="desc">Full teacher workflows & parent communication.</div>
+
+              <ul class="features">
+                <li><span class="dot" aria-hidden="true"></span> Teacher dashboard — upload results & mark registers</li>
+                <li><span class="dot" aria-hidden="true"></span> Performance analysis & attendance summary</li>
+                <li><span class="dot" aria-hidden="true"></span> Parent & student dashboards + SMS reminders</li>
+              </ul>
+            </div>
+
+            <div class="card-foot">
+              <button class="cta" data-action="goto" data-plan="standard" data-accent="#2fd78f">Start Trial</button>
+            </div>
+          </article>
+
+          <!-- Advanced -->
+          <article class="card advanced" data-plan="advanced" data-accent="#8d6dff" tabindex="0" role="button" aria-pressed="false" aria-label="Advanced plan">
+            <div class="card-head">
+              <div class="plan-title">Advanced</div>
+            </div>
+
+            <div class="card-body">
+              <div class="price"><span class="curr">GHS 720</span><span class="period">/mo</span></div>
+              <div class="desc">Headteacher dashboards & PTA/SMS campaigns.</div>
+
+              <ul class="features">
+                <li><span class="dot" aria-hidden="true"></span> Headteacher multi-school & class analytics</li>
+                <li><span class="dot" aria-hidden="true"></span> Automatic report card generator</li>
+                <li><span class="dot" aria-hidden="true"></span> PTA messaging & SMS campaigns</li>
+              </ul>
+            </div>
+
+            <div class="card-foot">
+              <button class="cta" data-action="goto" data-plan="advanced" data-accent="#8d6dff">Contact Sales</button>
+            </div>
+          </article>
+
+          <!-- Premium -->
+          <article class="card premium" data-plan="premium" data-accent="#ffb66f" tabindex="0" role="button" aria-pressed="false" aria-label="Premium plan">
+            <div class="card-head">
+              <div class="plan-title">Premium</div>
+            </div>
+
+            <div class="card-body">
+              <div class="price"><span class="curr">GHS 1,400</span><span class="period">/mo</span></div>
+              <div class="desc">Full platform, payment integrations & white-glove support.</div>
+
+              <ul class="features">
+                <li><span class="dot" aria-hidden="true"></span> Fee payments & receipts (MOMO & bank)</li>
+                <li><span class="dot" aria-hidden="true"></span> API & integrations, dedicated account manager</li>
+                <li><span class="dot" aria-hidden="true"></span> Priority SLA & on-site training options</li>
+              </ul>
+            </div>
+
+            <div class="card-foot">
+              <button class="cta" data-action="goto" data-plan="premium" data-accent="#ffb66f">Request Demo</button>
+            </div>
+          </article>
+
+        </section>
+      </div>
+    </div>
+  </section>
+
+  <!-- Footer -->
+  <footer>
+    <p>© 2025 Edutrack360. All Rights Reserved.</p>
+  </footer>
+
+  <script>
+    /* original template #1 scroll animation */
+    document.addEventListener("DOMContentLoaded", () => {
+      const elements = document.querySelectorAll(".animate-on-scroll");
+
+      const observer = new IntersectionObserver((entries) => {
+        entries.forEach(entry => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add("visible");
+          }
+        });
+      }, { threshold: 0.2 });
+
+      elements.forEach(el => observer.observe(el));
+    });
+  </script>
+
+  <!-- Namespaced JS for Template #2 plans & toggle (scoped to .plans-v2-wrapper) -->
+  <script>
+    (function(){
+      // operate on all v2 wrappers (we used two wrappers visually - header wrapper and grid wrapper)
+      const roots = document.querySelectorAll('.plans-v2-wrapper');
+      if (!roots.length) return;
+
+      // find the billing buttons from the first wrapper (header one)
+      const billingBtns = document.querySelectorAll('.billing-btn');
+      // cards are inside the grid wrapper
+      const cards = document.querySelectorAll('.plans-v2-wrapper .card');
+
+      const priceMap = {
+        monthly: { free:0, basic:120, standard:320, advanced:720, premium:1400 },
+        yearly: { free:0, basic: Math.round(120*12*0.8), standard: Math.round(320*12*0.8), advanced: Math.round(720*12*0.8), premium: Math.round(1400*12*0.8) }
+      };
+      let billing = 'monthly';
+
+      function updatePrices(){
+        cards.forEach(c => {
+          const key = c.dataset.plan;
+          const v = priceMap[billing][key];
+          const priceEl = c.querySelector('.price .curr');
+          const periodEl = c.querySelector('.price .period');
+          if (priceEl) priceEl.textContent = v === 0 ? 'GHS 0' : 'GHS ' + v.toLocaleString();
+          if (periodEl) periodEl.textContent = billing === 'monthly' ? '/mo' : '/yr';
+        });
+      }
+      billingBtns.forEach(btn => btn.addEventListener('click', () => {
+        billingBtns.forEach(b => { b.classList.toggle('active', b === btn); b.setAttribute('aria-selected', b === btn ? 'true' : 'false'); });
+        billing = btn.dataset.billing;
+        updatePrices();
+      }));
+      updatePrices();
+
+      // CTA redirect: pass plan and accent via query string and localStorage
+      document.querySelectorAll('.plans-v2-wrapper [data-action="goto"]').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          const plan = btn.dataset.plan || btn.closest('.card')?.dataset.plan || '';
+          let accent = btn.dataset.accent || btn.closest('.card')?.dataset.accent || '';
+          const params = new URLSearchParams({ plan: plan, accent: accent }).toString();
+          try {
+            if (plan) localStorage.setItem('edutrack_plan', plan);
+            if (accent) localStorage.setItem('edutrack_accent', accent);
+          } catch (err) { /* ignore */ }
+          window.location.href = 'signup.html?' + params;
+        });
+      });
+
+      // Card selection visual & keyboard nav (scoped)
+      cards.forEach(card => {
+        card.addEventListener('click', (e) => {
+          if (e.target.closest('[data-action="goto"]')) return;
+          cards.forEach(c => c.classList.toggle('selected', c === card));
+          card.focus();
+        });
+        card.addEventListener('keydown', e => {
+          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); card.click(); }
+        });
+      });
+
+      // keyboard arrow nav within the plans grid
+      document.addEventListener('keydown', (e) => {
+        const el = document.activeElement;
+        if (!el || !el.classList) return;
+        if (!el.classList.contains('card')) return;
+        const list = Array.from(cards);
+        const idx = list.indexOf(el);
+        if (e.key === 'ArrowRight' || e.key === 'ArrowDown') list[Math.min(list.length -1, idx + 1)].focus();
+        if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') list[Math.max(0, idx - 1)].focus();
+      });
+
+      // subtle blob motion (scoped)
+      setInterval(()=> {
+        document.querySelectorAll('.plans-v2-wrapper .blob').forEach((b,i)=> {
+          const x = Math.sin(Date.now()/3200 + i) * 6;
+          const y = Math.cos(Date.now()/4100 + i) * 6;
+          b.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+        });
+      }, 80);
+
+    })();
+  </script>
+
+</body>
+</html>

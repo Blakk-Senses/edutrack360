@@ -2,117 +2,481 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Results Table</title>
-    <link rel="icon" type="image/png" href="{% static 'edu favicon.png' %}">
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-    
-    <style>
-        .table th, .table td { vertical-align: middle; text-align: center; }
-        .modal-header { background-color: #007bff; color: white; }
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Upload Results</title>
 
-        body {
-            font-family: 'Calibri', sans-serif;
-            margin: 0;
-            background-color: #e0f7fa;
-            padding-top: 80px; /* Ensures content doesn't overlap with navbar */
-        }
+  <!-- External CSS and fonts -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" />
+  <link rel="stylesheet" href="{% static 'css/dashboard.css' %}" />
+  <link rel="icon" type="image/png" href="{% static 'edu favicon.png' %}" />
 
-        .navbar {
-            background-color: #003a3b;
-            color: white;
-            position: fixed;
-            width: 100%;
-            top: 0;
-            z-index: 1000;
-            padding: 10px 20px;
-        }
+  <!-- jQuery -->
+  <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
 
-        .logo-img {
-            max-width: 120px;
-            height: auto;
-        }
-    </style>
+  <style>
+    /* Enhanced Teal color palette */
+    :root {
+      --teal-50:  #e6f7f5;
+      --teal-100: #ccefee;
+      --teal-200: #99e0db;
+      --teal-300: #66d1c8;
+      --teal-400: #2fbfb1;
+      --teal-500: #16998a; /* Primary */
+      --teal-600: #0f7a69;
+      --teal-700: #0b6051;
+      --teal-800: #083f38;
+      --teal-900: #052922;
+
+      /* Teal-Red color palette */
+      --teal-red-50:  #fde7e8;
+      --teal-red-100: #f9c9cc;
+      --teal-red-200: #f29aa0;
+      --teal-red-300: #ea6b73;
+      --teal-red-400: #e0535b;
+      --teal-red-500: #cb3a46; /* Primary */
+      --teal-red-600: #b32f3b;
+      --teal-red-700: #8f2430;
+      --teal-red-800: #6b1a24;
+      --teal-red-900: #481119;
+
+      /* Teal-Brown color palette */
+      --teal-brown-50:  #f5f0eb;
+      --teal-brown-100: #e8ddd4;
+      --teal-brown-200: #d4bfab;
+      --teal-brown-300: #bfa182;
+      --teal-brown-400: #af8a63;
+      --teal-brown-500: #9f7444;
+      --teal-brown-600: #8c6037;
+      --teal-brown-700: #704c2c;
+      --teal-brown-800: #543821;
+      --teal-brown-900: #382516;
+
+      /* Color assignments */
+      --primary: var(--teal-500);
+      --primary-dark: var(--teal-700);
+      --primary-light: var(--teal-300);
+      --secondary: var(--teal-brown-500);
+      --danger: var(--teal-red-500);
+      --success: var(--teal-500);
+      --warning: var(--teal-brown-400);
+      --info: var(--teal-400);
+    }
+
+    h5 {
+      font-weight: 700;
+      color: var(--teal-700);
+      border-bottom: 2px solid var(--teal-300);
+      padding-bottom: 0.5rem;
+      margin-bottom: 1.5rem;
+    }
+
+    /* Table styling */
+    .table-responsive {
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.875rem;
+      background: white;
+      box-shadow: 0 4px 8px rgba(6, 71, 63, 0.1);
+      border-radius: 8px;
+      overflow: hidden;
+      min-width: 900px;
+    }
+
+    tbody tr {
+      border-bottom: 1px solid var(--teal-100);
+      transition: all 0.2s ease;
+      cursor: default;
+    }
+
+    tbody tr:hover {
+      background-color: var(--teal-50);
+      transform: translateY(-1px);
+      box-shadow: 0 2px 8px rgba(6, 71, 63, 0.06);
+    }
+
+    tbody td {
+      padding: 0.75rem 1rem;
+      color: var(--teal-800);
+      vertical-align: middle;
+      white-space: nowrap;
+      text-align: center;
+    }
+
+    tbody tr:nth-child(even) {
+      background-color: var(--teal-50);
+    }
+
+    tbody td.position-cell,
+    tbody td.final-mark-cell {
+      font-weight: 700;
+      color: var(--teal-600);
+      text-align: center;
+    }
+
+    /* Action buttons */
+    .action-buttons {
+      display: flex;
+      flex-wrap: nowrap;
+      gap: 0.5rem;
+      white-space: nowrap;
+    }
+
+    .action-buttons .btn {
+      white-space: nowrap;
+      font-weight: 600;
+      border-radius: 6px;
+      transition: all 0.2s ease;
+    }
+
+    .btn-primary {
+      background-color: var(--teal-500);
+      border-color: var(--teal-500);
+      color: white;
+    }
+
+    .btn-primary:hover, .btn-primary:focus {
+      background-color: var(--teal-600);
+      border-color: var(--teal-600);
+      color: white;
+    }
+
+    .btn-danger {
+      background-color: var(--teal-red-500);
+      border-color: var(--teal-red-500);
+      color: white;
+    }
+
+    .btn-danger:hover, .btn-danger:focus {
+      background-color: var(--teal-red-600);
+      border-color: var(--teal-red-600);
+      color: white;
+    }
+
+    .btn-secondary {
+      background-color: var(--teal-brown-500);
+      border-color: var(--teal-brown-500);
+      color: white;
+    }
+
+    .btn-secondary:hover {
+      background-color: var(--teal-brown-600);
+      border-color: var(--teal-brown-600);
+      color: white;
+    }
+
+    .btn-secondary[disabled] {
+      background-color: var(--teal-300);
+      border-color: var(--teal-300);
+      color: white;
+      cursor: not-allowed;
+    }
+
+    /* Flash messages */
+    #flash-message-container {
+      position: fixed;
+      top: 70px;
+      left: 0;
+      width: 100%;
+      z-index: 1050;
+      pointer-events: none;
+    }
+
+    .flash-message {
+      font-size: 13px;
+      line-height: 1.2;
+      padding: 8px 16px;
+      margin: 0 auto 8px;
+      max-width: 500px;
+      border-radius: 0 0 8px 8px;
+      color: #fff;
+      pointer-events: auto;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+      user-select: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .flash-message.success {
+      background-color: var(--teal-500);
+    }
+
+    .flash-message.error {
+      background-color: var(--teal-red-500);
+    }
+
+    .flash-message.fade-out {
+      transition: opacity 0.8s ease;
+      opacity: 0;
+    }
+
+    .flash-message i {
+      margin-right: 8px;
+    }
+
+    /* Modal styling */
+    .modal-content {
+      font-family: 'Segoe UI', sans-serif;
+      font-size: 14px;
+      border-radius: 12px;
+      box-shadow: 0 8px 16px rgba(6, 71, 63, 0.2);
+      border: none;
+    }
+
+    .modal-header {
+      background-color: var(--teal-600);
+      color: white;
+      border-bottom: none;
+      border-radius: 12px 12px 0 0;
+    }
+
+    .modal-body p {
+      margin: 0;
+      color: var(--teal-800);
+    }
+
+    .btn-close {
+      filter: invert(1);
+    }
+
+    /* Status badges */
+    .status-badge {
+      padding: 0.4em 0.8em;
+      border-radius: 20px;
+      font-weight: 600;
+      font-size: 0.8rem;
+    }
+
+    .status-submitted {
+      background-color: var(--teal-500);
+      color: white;
+    }
+
+    .status-queried {
+      background-color: var(--teal-red-500);
+      color: white;
+    }
+
+    .status-pending {
+      background-color: var(--teal-brown-400);
+      color: white;
+    }
+
+    /* Responsive adjustments */
+    @media (max-width: 768px) {
+      .main-content {
+        padding: 1rem;
+        margin: 0.5rem;
+      }
+      
+      h5 {
+        font-size: 1.25rem;
+      }
+    }
+
+    @media (max-width: 576px) {
+      .action-buttons {
+        flex-direction: column;
+        gap: 0.25rem;
+      }
+      
+      .action-buttons .btn {
+        width: 100%;
+      }
+    }
+  </style>
 </head>
 <body>
-    <nav class="navbar navbar-expand-lg navbar-dark">
-        <div class="container-fluid d-flex justify-content-between">
-            <a href="{% url 'dashboards:headteacher_dashboard' %}">
-                <img src="{% static 'edutrack logo official.png' %}" alt="Edutrack360 Logo" class="logo-img">
-            </a>
-        </div>
-    </nav>
-    <div class="container mt-5">
-        <div class="d-flex justify-content-between align-items-start mb-4">
-            <h3 class="mb-0">{{ class_group.name }} - {{ subject.name }} | {{ year }} - {{ term }} </h3>
-            <a href="{% url 'school:headteacher_result_overview' %}" class="btn btn-outline-secondary">
-                ← Back to Overview
-            </a>
-        </div>
-    
-        {% if results %}
-        <div class="table-responsive">
-            <table class="table table-striped table-bordered">
-              <thead class="table-dark">
-                <tr>
-                  <th>Student</th>
-                  <th>CAT1</th>
-                  <th>Project Work</th>
-                  <th>CAT2</th>
-                  <th>Group Work</th>
-                  <th>Total CA</th>
-                  <th>CA 50%</th>
-                  <th>Exam Score</th>
-                  <th>Exam 50%</th>
-                  <th>Final Mark</th>
-                  <th>Position</th>
-                  <th>Remark</th>
-                  <th>Status</th>
-                  {% if not read_only %}
-                  <th>Actions</th>
-                  {% endif %}
-                </tr>
-              </thead>
-              <tbody>
-                {% for entry in results %}
-                <tr id="result-{{ entry.result.id }}">
-                  <td>{{ entry.result.student.first_name }} {{ entry.result.student.last_name }}</td>
-                  <td>{{ entry.result.cat1 }}</td>
-                  <td>{{ entry.result.project_work }}</td>
-                  <td>{{ entry.result.cat2 }}</td>
-                  <td>{{ entry.result.group_work }}</td>
-                  <td>{{ entry.total_ca }}</td>
-                  <td>{{ entry.ca_50 }}</td>
-                  <td>{{ entry.result.exam_score }}</td>
-                  <td>{{ entry.exam_50 }}</td>
-                  <td>{{ entry.final_mark }}</td>
-                  <td>{{ entry.position }}</td>
-                  <td>{{ entry.remark }}</td>
-                  <td>{{ entry.result.status }}</td>
-                  {% if not read_only %}
-                  <td>
-                    <button class="btn btn-sm btn-danger delete-entry-btn" data-id="{{ entry.result.id }}">
-                      Delete
-                    </button>
-                  </td>
-                  {% endif %}
-                </tr>
-                {% empty %}
-                <tr>
-                  <td colspan="14" class="text-center">No results available.</td>
-                </tr>
-                {% endfor %}
-              </tbody>
-            </table>
-        </div>
-        {% else %}
-        <div class="alert alert-info" role="alert">
-            No results found for this group.
-        </div>
-        {% endif %}
+
+{% include "school/partials/headteacher_sidebar.html" %}
+
+<div class="main-content">
+
+  <!-- Flash message container -->
+  <div id="flash-message-container" aria-live="polite" aria-atomic="true"></div>
+
+  <h5 class="mb-4">
+    <i class="fas fa-graduation-cap me-2"></i>{{ class_group.name }} - {{ subject.name }} | {{ year }} - {{ term }}
+  </h5>
+
+  <div class="table-responsive" role="region" aria-label="Result entries table">
+    <table class="table table-striped table-bordered align-middle">
+      <thead>
+        <tr>
+          <th scope="col">Student</th>
+          <th scope="col">CAT1</th>
+          <th scope="col">Project Work</th>
+          <th scope="col">CAT2</th>
+          <th scope="col">Group Work</th>
+          <th scope="col">Total CA</th>
+          <th scope="col">CA 50%</th>
+          <th scope="col">Exam Score</th>
+          <th scope="col">Exam 50%</th>
+          <th scope="col">Final Mark</th>
+          <th scope="col">Position</th>
+          <th scope="col">Remark</th>
+          <th scope="col">Status</th>
+          {% if not read_only %}
+          <th scope="col">Actions</th>
+          {% endif %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for entry in results %}
+        <tr id="result-{{ entry.result.id }}">
+          <td>{{ entry.result.student.first_name }} {{ entry.result.student.last_name }}</td>
+          <td>{{ entry.result.cat1 }}</td>
+          <td>{{ entry.result.project_work }}</td>
+          <td>{{ entry.result.cat2 }}</td>
+          <td>{{ entry.result.group_work }}</td>
+          <td>{{ entry.total_ca }}</td>
+          <td>{{ entry.ca_50 }}</td>
+          <td>{{ entry.result.exam_score }}</td>
+          <td>{{ entry.exam_50 }}</td>
+          <td class="final-mark-cell">{{ entry.final_mark }}</td>
+          <td class="position-cell">{{ entry.position }}</td>
+          <td>{{ entry.remark }}</td>
+          <td>
+            <span class="status-badge 
+              {% if entry.result.status == 'Submitted' %}status-submitted
+              {% elif entry.result.status == 'Queried' %}status-queried
+              {% else %}status-pending{% endif %}">
+              {{ entry.result.status }}
+            </span>
+          </td>
+          {% if not read_only %}
+          <td>
+            <div class="action-buttons">
+              <button type="button" class="btn btn-danger btn-sm delete-entry-btn" data-id="{{ entry.result.id }}" aria-label="Delete result for {{ entry.result.student.first_name }} {{ entry.result.student.last_name }}">
+                <i class="fas fa-trash me-1"></i>Delete
+              </button>
+            </div>
+          </td>
+          {% endif %}
+        </tr>
+        {% empty %}
+        <tr>
+          <td colspan="14" class="text-center text-muted py-4">
+            <i class="fas fa-inbox me-2"></i>No results available.
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <a href="{% url 'school:headteacher_result_overview' %}" class="btn btn-secondary mt-3">
+    <i class="fas fa-arrow-left me-1"></i>Back to Uploaded Files
+  </a>
+
+</div>
+
+<!-- Delete Confirmation Modal -->
+<div class="modal fade" id="deleteEntryModal" tabindex="-1" aria-labelledby="deleteEntryModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="deleteEntryModalLabel">
+          <i class="fas fa-exclamation-triangle me-2"></i>Confirm Deletion
+        </h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <p>Are you sure you want to delete this result entry? This action cannot be undone.</p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+          <i class="fas fa-times me-1"></i>Cancel
+        </button>
+        <button type="button" class="btn btn-danger" id="confirmDeleteEntryBtn">
+          <i class="fas fa-trash me-1"></i>Delete
+        </button>
+      </div>
     </div>
-    
+  </div>
+</div>
+
+<!-- Bootstrap JS Bundle -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+<script>
+  function getCSRFToken() {
+    return document.cookie
+      .split(";")
+      .map(c => c.trim())
+      .find(c => c.startsWith("csrftoken="))
+      ?.split("=")[1];
+  }
+
+  function showFlashMessage(message, type = "success") {
+    const container = $("#flash-message-container");
+
+    const icon = type === "success" 
+      ? '<i class="fas fa-check-circle"></i>'
+      : '<i class="fas fa-exclamation-circle"></i>';
+
+    const alert = $(`
+      <div class="flash-message ${type}">
+        ${icon}
+        <span>${message}</span>
+      </div>
+    `);
+
+    container.html(alert);
+
+    setTimeout(() => {
+      alert.addClass("fade-out");
+      setTimeout(() => alert.remove(), 1000);
+    }, 5000);
+  }
+
+  $(document).ready(function () {
+    let deleteTargetId = null;
+    const deleteModal = new bootstrap.Modal(document.getElementById("deleteEntryModal"));
+
+    $(".delete-entry-btn").click(function () {
+      deleteTargetId = $(this).data("id");
+      deleteModal.show();
+    });
+
+    $("#confirmDeleteEntryBtn").click(function () {
+      if (!deleteTargetId) return;
+
+      $.ajax({
+        url: `/teacher/entry/${deleteTargetId}/delete/`,
+        method: "POST",
+        headers: {
+          "X-CSRFToken": getCSRFToken()
+        },
+        data: { action: "delete" },
+        success: function (response) {
+          $(`#result-${deleteTargetId}`).remove();
+          deleteModal.hide();
+          showFlashMessage(response.message || "Result deleted successfully.");
+          
+          // Check if table is empty now
+          if ($("tbody tr").length === 0) {
+            $("tbody").html('<tr><td colspan="14" class="text-center text-muted py-4"><i class="fas fa-inbox me-2"></i>No results available.</td></tr>');
+          }
+        },
+        error: function (xhr) {
+          try {
+            const response = JSON.parse(xhr.responseText);
+            showFlashMessage(response.error || "Failed to delete result.", "error");
+          } catch (e) {
+            showFlashMessage("Error deleting result.", "error");
+          }
+        }
+      });
+    });
+  });
+</script>
 </body>
 </html>
-

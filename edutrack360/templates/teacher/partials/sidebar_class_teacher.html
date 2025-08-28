@@ -1,0 +1,51 @@
+{% load static %}
+{% with current_url=request.resolver_match.url_name %}
+<div class="sidebar">
+    <div class="sidebar-logo">
+        <a href="{% url 'dashboards:class_teacher_dashboard' %}">
+            <img src="{% static 'edutrack official green.png' %}" alt="Edutrack360 Logo" class="logo-img-small">
+        </a>
+    </div>
+
+    <a href="{% url 'teacher:upload_results' %}" 
+       class="{% if current_url == 'upload_results' %}active{% endif %}">
+        <i class="fas fa-file-upload"></i>
+        <span>Upload Results</span>
+    </a>
+
+    <a href="{% url 'teacher:class_performance_analysis' %}" 
+       class="{% if current_url == 'class_performance_analysis' %}active{% endif %}">
+        <i class="fas fa-chart-bar"></i>
+        <span>Performance Analysis</span>
+    </a>
+
+    <a href="{% url 'teacher:view_uploaded_files' %}" 
+       class="{% if current_url == 'view_uploaded_files' %}active{% endif %}">
+        <i class="fas fa-folder-open"></i>
+        <span>Result Management</span>
+    </a>
+
+    <a href="{% url 'teacher:mark_attendance' %}" 
+       class="{% if current_url == 'mark_attendance' %}active{% endif %}">
+        <i class="fas fa-user-check"></i>
+        <span>Mark Attendance</span>
+    </a>
+
+    <a href="{% url 'teacher:student_registration' %}" 
+       class="{% if current_url == 'student_registration' %}active{% endif %}">
+        <i class="fas fa-user-plus"></i>
+        <span>Register Student</span>
+    </a>
+
+    <a href="{% url 'teacher:student_attendance_summary' %}" 
+        class="{% if current_url == 'student_attendance_summary' %}active{% endif %}">
+        <i class="fas fa-clipboard-list"></i>
+        <span>Attendance Summary</span>
+    </a>
+    <a href="{% url 'teacher:generate_student_report' %}" 
+        class="{% if current_url == 'generate_student_report' %}active{% endif %}">
+        <i class="fas fa-file-alt"></i>
+        <span>Generate Report</span>
+    </a>
+</div>
+{% endwith %}

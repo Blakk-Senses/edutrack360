@@ -11,8 +11,9 @@ from core.views.view_school import (
     submit_result, query_result, add_subject_to_department, subject_management,
     get_subjects_by_teacher, download_school_performance_pdf,
     get_classes_by_teacher_and_subject, get_headteacher_notifications, 
-    mark_notification_as_read, teacher_attendance_summary, clock_in,
-    clock_out, get_today_clock_status, confirm_clock_in,
+    mark_notification_as_read, clock_in, clock_out, get_today_clock_status, 
+    confirm_clock_in, attendance_dashboard_view, term_config_view,add_event,add_holiday,
+    delete_event, delete_holiday,
     
 
 )
@@ -70,5 +71,16 @@ urlpatterns = [
     path('clock-out/', clock_out, name='clock_out'),
     path('today-clock-status/', get_today_clock_status, name='get_today_clock'),
     path('confirm-clock-in/', confirm_clock_in, name='confirm_clock_in'),
-    path('teacher-attendance-summary/', teacher_attendance_summary, name='teacher_attendance_summary'),
+    path('term-config/', term_config_view, name='term_config'),
+    # urls.py
+
+    path("term-config/add-holiday/<int:termconfig_id>/", add_holiday, name="add_holiday"),
+    path("term-config/delete-holiday/<int:holiday_id>/", delete_holiday, name="delete_holiday"),
+
+    # Events
+    path("term-config/add-event/<int:termconfig_id>/", add_event, name="add_event"),
+    path("term-config/delete-event/<int:event_id>/", delete_event, name="delete_event"),
+
+
+    path('attendance-dashboard/', attendance_dashboard_view, name='attendance_dashboard_view'),
 ]

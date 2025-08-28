@@ -1,191 +1,296 @@
 {% load static %}
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Login | Edutrack360</title>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Login</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css">
     <link rel="icon" type="image/png" href="{% static 'edu favicon.png' %}">
-    <!-- Bootstrap CSS -->
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
     <style>
-        body {
-            background: linear-gradient(to bottom right, #004d40, #00695c);
-            min-height: 100vh;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-        }
+    /* Teal theme variables */
+    :root{
+      --teal-900: #053a36;
+      --teal-800: #0b6051;
+      --teal-700: #0f7a69;
+      --teal-600: #16998a;
+      --teal-500: #2fd78f;
+      --teal-400: #a6efe1;
+      --bg-1: linear-gradient(180deg, #eaf6f5 0%, #f1fbfb 40%, #dff7f2 100%);
+      --glass: rgba(255,255,255,0.86);
+      --glass-2: rgba(255,255,255,0.6);
+      --card-radius: 18px;
+      --accent-glow: 0 20px 60px rgba(22,153,138,0.12);
+      --shadow-soft: 0 12px 40px rgba(6,44,39,0.06);
+      --max-width: 980px;
+    }
 
-        .login-wrapper {
-            max-width: 1200px;
-            width: 100%;
-        }
+    /* Page background and blob decorations */
+    html,body { height:100%; margin:0; font-family: 'Poppins', 'Segoe UI', sans-serif; -webkit-font-smoothing:antialiased; -moz-osx-font-smoothing:grayscale; background:var(--bg-1); color:var(--teal-900); }
+    .page-wrap { min-height:100vh; display:flex; align-items:center; justify-content:center; padding:40px 20px; position:relative; overflow:hidden; }
+    .layout-max { width:100%; max-width:var(--max-width); margin:auto; position:relative; z-index:2; }
 
-        .left-section img {
-            height: 3rem;
-            margin-bottom: 1rem;
-        }
+    /* Floating blurred color blobs — subtle motion */
+    .blobs { position: absolute; inset:0; z-index:0; pointer-events:none; }
+    .blob { position:absolute; border-radius:50%; filter: blur(44px); opacity:0.22; transform: translate3d(0,0,0); }
+    .blob.b1{ width:420px; height:420px; left:-90px; top:-40px; background:linear-gradient(135deg,#bff4f2,#9eeadc); }
+    .blob.b2{ width:300px; height:300px; right:-100px; top:40px; background:linear-gradient(135deg,#ffd6a6,#ffd6a6); opacity:0.18; }
+    .blob.b3{ width:260px; height:260px; left:120px; bottom:-80px; background:linear-gradient(135deg,#d9ffe6,#d2b6ff); opacity:0.16; }
 
-        .login-text {
-            font-size: 2rem;
-            font-weight: bold;
-            color: white;
-            line-height: 1.3;
-            white-space: normal;
-        }
+    /* Center card */
+    .card-wrap { display:grid; grid-template-columns: 1fr; gap:20px; justify-items:center; align-items:center; }
+    .login-card {
+      width:100%;
+      max-width:460px;
+      border-radius:var(--card-radius);
+      background: linear-gradient(180deg, rgba(255,255,255,0.86), rgba(255,255,255,0.9));
+      border: 1px solid rgba(255,255,255,0.6);
+      padding:28px;
+      box-shadow: var(--shadow-soft);
+      position:relative;
+      overflow:visible;
+      z-index:3;
+      transition: transform .18s ease, box-shadow .18s ease;
+    }
+    .login-card:hover { transform: translateY(-6px); box-shadow: var(--accent-glow); }
 
-        @media (min-width: 768px) {
-            .left-section img {
-                height: 6rem;
-                margin-bottom: 2rem;
-            }
-            
-            .login-text {
-                font-size: 3rem;
-                max-width: 100%;
-            }
+    /* top accent rim */
+    .login-card::before {
+      content:"";
+      position:absolute;
+      top:-10px; left:8px; right:8px; height:6px;
+      border-radius:6px;
+      background: linear-gradient(90deg, rgba(47,215,143,0.35), rgba(22,153,138,0.35));
+      filter: blur(6px);
+      opacity:0.95;
+      z-index:0;
+    }
 
-            .left-section {
-                position: relative;
-                top: -90px;
-                left: 130px;
-            }
+    /* header */
+    .brand {
+      display:flex; align-items:center; margin-bottom:8px; position:relative; z-index:2;
+    }
+    /* Logo image that replaces the .logo div - matches previous size/appearance */
+    .logo-img-small {
+    max-width: 150px;
+    max-height: 70px;
+    display: inline-block;
+    object-fit: contain;        /* keeps logo aspect while filling box */
+    background-color: transparent;
+    -webkit-font-smoothing:antialiased;
+    vertical-align: middle;
+    }
 
-            .login-form-container {
-                position: relative;
-                top: 50px;
-                right: 60px;
-            }
-        }
-        @media (max-width: 480px) {
-            body {
-                
-                min-height: 80vh;
-                
-            }
-        }
-        .alert-box {
-            position: fixed;
-            top: 1rem;
-            left: 50%;
-            transform: translateX(-50%);
-            z-index: 1050;
-            max-width: 500px;
-            width: auto;
-            font-size: 0.95rem;
-            text-align: start;
-            border-left: 5px solid #fff;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            gap: 1rem;
-            padding: 0.75rem 1rem;
-            padding-right: 2.5rem;
-        }
+    /* Optional: slightly smaller on small screens to keep the same proportions */
+    @media (max-width: 560px) {
+    .logo-img-small {
+        width: 100px;
+        height: 40px;
+        padding: 4px;
+        border-radius: 9px;
+    }
+    }
 
-        .alert-close {
-            background: none;
-            border: none;
-            color: white;
-            font-size: 1.25rem;
-            font-weight: bold;
-            position: absolute;
-            top: 0.5rem;
-            right: 1rem;
-            cursor: pointer;
-            line-height: 1;
-        }
+/* If you need to enforce same layout spacing inside .brand */
+    .brand { display:flex; align-items:center; gap:12px; }
+    .brand img.logo-img-small { flex-shrink:0; }
+    /* subtitle / welcome */
+    .welcome { margin:10px 0 20px; color:#265e55; font-weight:600; font-size:14px; }
 
-        .fade-in {
-            animation: fadeIn 0.5s ease-in-out;
-        }
+    /* input group styling */
+    .form-control {
+      border-radius:12px; padding:12px 12px 12px 44px; border:1px solid rgba(6,44,39,0.06);
+      background: linear-gradient(180deg, rgba(255,255,255,0.98), rgba(250,250,250,0.98));
+      transition: box-shadow .12s ease, border-color .12s ease;
+      height:48px;
+    }
+    .form-control:focus {
+      outline:none;
+      border-color: var(--teal-600);
+      box-shadow: 0 6px 22px rgba(47,215,143,0.10);
+    }
+    .input-icon {
+      position:absolute; left:18px; top:50%; transform:translateY(-50%); width:20px; height:20px; color:var(--teal-600); opacity:0.95;
+    }
+    .input-row { position:relative; margin-bottom:14px; }
 
-        @keyframes fadeIn {
-            from { opacity: 0; top: 0.5rem; }
-            to { opacity: 1; top: 1rem; }
-        }
+    label.form-label { font-weight:700; font-size:13px; color:#224f49; margin-bottom:6px; }
 
+    /* password show hint */
+    .password-help { font-size:12px; color:#6b7b78; margin-top:6px; display:flex; justify-content:space-between; align-items:center; }
 
-        .bg-success {
-            background-color: #006400 !important;
-        }
+    /* big gradient CTA full width */
+    .btn-cta {
+      height:52px;
+      border-radius:12px;
+      display:inline-flex; align-items:center; justify-content:center; gap:10px;
+      font-weight:800; font-size:15px; border:0; color:white;
+      background: linear-gradient(90deg,var(--teal-600), var(--teal-500));
+      box-shadow: 0 14px 36px rgba(22,153,138,0.14);
+      width:100%;
+      transition: transform .12s ease, box-shadow .12s;
+    }
+    .btn-cta:active { transform:translateY(1px); box-shadow: 0 8px 20px rgba(22,153,138,0.12); }
 
-        .bg-warning {
-            background-color: #5d2c00 !important;
-        }
+    /* small links */
+    .links { display:flex; justify-content:space-between; align-items:center; margin-top:12px; gap:8px; }
+    .links a { color:var(--teal-700); font-weight:700; text-decoration:none; font-size:13px; }
+    .links a:hover { text-decoration:underline; }
 
-    </style>
+    /* inline social row */
+    .social-row { display:flex; gap:10px; margin-top:16px; justify-content:center; }
+    .social-btn {
+      width:44px; height:44px; border-radius:10px; display:inline-flex; align-items:center; justify-content:center; border:1px solid rgba(6,44,39,0.04);
+      background:white; cursor:pointer;
+      transition: transform .12s ease, box-shadow .12s;
+    }
+    .social-btn:hover { transform: translateY(-4px); box-shadow:0 10px 30px rgba(6,44,39,0.06); }
+
+    /* alert box styling (kept from your template) */
+    .alert-box {
+      position: fixed;
+      top: 1rem;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 1050;
+      max-width: 520px;
+      width: calc(100% - 32px);
+      font-size: 0.95rem;
+      text-align: start;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+      padding: 0.75rem 1rem;
+      padding-right: 2.5rem;
+      border-radius:10px;
+      box-shadow: 0 12px 36px rgba(6,44,39,0.08);
+      border-left: 6px solid #fff;
+    }
+    .alert-close { background:none; border:none; color:#fff; font-size:1.25rem; font-weight:700; line-height:1; cursor:pointer; position:absolute; right:12px; top:10px; }
+
+    /* responsive tweaks */
+    @media (max-width: 560px) {
+      .login-card { padding:18px; max-width: 92vw; }
+      .brand h1 { font-size:18px; }
+      .logo { width:50px; height:50px; }
+    }
+  </style>
 </head>
 <body>
-    <div class="container login-wrapper px-3">
-        <div class="row align-items-center">
-            <!-- Left Side -->
-            <div class="col-md-6 text-start left-section">
-                <a href="{% url 'login' %}">
-                    <img src="{% static 'edutrack logo official.png' %}" alt="Edutrack Logo">
-                </a>
-                <div class="login-text">
-                    Login into<br>Your Dashboard
-                </div>
+  <div class="page-wrap">
+    <div class="blobs" aria-hidden="true">
+      <div class="blob b1"></div>
+      <div class="blob b2"></div>
+      <div class="blob b3"></div>
+    </div>
+
+    <div class="layout-max">
+      <div class="card-wrap">
+
+        <div class="login-card" role="region" aria-labelledby="login-title">
+          <div class="brand">
+            <img
+                src="{% static 'edutrack official green.png' %}"
+                alt="Edutrack360 Logo"
+                class="logo-img-small"
+            />
+          </div>
+
+          <div class="welcome">Welcome back! Sign in to your dashboard</div>
+
+          <form method="POST" novalidate>
+            {% csrf_token %}
+
+            <div class="input-row">
+              <!-- staff ID icon -->
+              <svg class="input-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M12 12c2.2 0 4-1.9 4-4.25S14.2 3.5 12 3.5 8 5.4 8 7.75 9.8 12 12 12z" fill="currentColor" opacity="0.15"/>
+                <path d="M4 20a8 8 0 0 1 16 0" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" opacity="0.9"/>
+              </svg>
+              <label for="staff_id" class="form-label visually-hidden">Staff ID</label>
+              <input id="staff_id" name="staff_id" type="text" class="form-control" placeholder="Staff ID" required autocomplete="username" />
             </div>
 
-            <div class="col-md-6 d-flex justify-content-center mt-5 mt-md-0 login-form-container">
-                <div class="bg-white p-4 rounded-4 shadow w-100" style="max-width: 400px;">
-                    <form method="POST">
-                        {% csrf_token %}
-                        <div class="mb-3">
-                            <label for="staff_id" class="form-label">Staff ID</label>
-                            <input type="text" class="form-control" id="staff_id" name="staff_id" required>
-                        </div>
-
-                        <div class="mb-3">
-                            <label for="password" class="form-label">Password</label>
-                            <input type="password" class="form-control" id="password" name="password" required>
-                        </div>
-
-                        <button type="submit" class="btn btn-teal w-100 text-white" style="background-color: #00897b;">Login</button>
-                    </form>
-
-                    <p class="mt-3 text-center">
-                        <a href="{% url 'password_reset' %}" class="text-decoration-none text-teal">Forgotten Password?</a>
-                    </p>
-                </div>
+            <div class="input-row">
+              <svg class="input-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <rect x="3" y="11" width="18" height="10" rx="2" fill="currentColor" opacity="0.06"/>
+                <path d="M7 11V8a5 5 0 1 1 10 0v3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <label for="password" class="form-label visually-hidden">Password</label>
+              <input id="password" name="password" type="password" class="form-control" placeholder="Password" required autocomplete="current-password" />
             </div>
+
+            <div class="password-help">
+              <div></div>
+              <div style="font-size:13px"><a href="{% url 'password_reset' %}" class="text-decoration-none" style="color:var(--teal-700);font-weight:700">Forgot password?</a></div>
+            </div>
+
+            <div style="height:18px"></div>
+
+            <button type="submit" class="btn-cta" aria-label="Login to Edutrack360">
+              <!-- optional lock icon -->
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" style="opacity:0.95"><path d="M7 11V8a5 5 0 0 1 10 0v3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
+              Log in
+            </button>
+
+          </form>
         </div>
+
+      </div>
     </div>
 
     {% if error %}
-    <div class="alert-box text-white bg-danger shadow-sm rounded fade-in">
-        <span>{{ error }}</span>
-        <button class="alert-close" aria-label="Close">&times;</button>
+    <div class="alert-box text-white bg-danger shadow-sm rounded fade-in" role="alert" aria-live="assertive">
+      <div style="font-weight:700">Error</div>
+      <div style="flex:1;padding-left:12px">{{ error }}</div>
+      <button class="alert-close" aria-label="Close">&times;</button>
     </div>
-
     {% endif %}
+  </div>
 
-    <!-- Bootstrap JS -->
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-    {% if error %}
-    <script>
-        // Auto-dismiss after 5 seconds
-        setTimeout(() => {
-            const alertBox = document.querySelector('.alert-box');
-            if (alertBox) alertBox.remove();
-        }, 5000);
+  <!-- Bootstrap JS (optional) -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 
-        // Close button click handler
-        document.addEventListener('DOMContentLoaded', () => {
-            const closeBtn = document.querySelector('.alert-close');
-            if (closeBtn) {
-                closeBtn.addEventListener('click', () => {
-                    const alertBox = closeBtn.closest('.alert-box');
-                    if (alertBox) alertBox.remove();
-                });
-            }
+  {% if error %}
+  <script>
+    // Auto-dismiss after 5 seconds
+    setTimeout(() => {
+      const alertBox = document.querySelector('.alert-box');
+      if (alertBox) alertBox.remove();
+    }, 5000);
+
+    // Close button click handler
+    document.addEventListener('DOMContentLoaded', () => {
+      const closeBtn = document.querySelector('.alert-close');
+      if (closeBtn) {
+        closeBtn.addEventListener('click', () => {
+          const alertBox = closeBtn.closest('.alert-box');
+          if (alertBox) alertBox.remove();
         });
-    </script>
+      }
+    });
+  </script>
+  {% endif %}
 
-    {% endif %}
+  <script>
+    // subtle motion for blobs
+    (function(){
+      const blobs = document.querySelectorAll('.blob');
+      if(!blobs.length) return;
+      let t = 0;
+      function tick(){
+        blobs.forEach((b,i) => {
+          const x = Math.sin((Date.now()/3000) + i) * 8;
+          const y = Math.cos((Date.now()/4200) + i) * 6;
+          b.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+        });
+        requestAnimationFrame(tick);
+      }
+      requestAnimationFrame(tick);
+    })();
+  </script>
 </body>
 </html>

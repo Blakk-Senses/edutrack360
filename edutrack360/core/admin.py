@@ -5,39 +5,41 @@ from .models import (
     Notification, Teacher, Result, 
     PerformanceSummary, Reminder, ClassGroup, 
     Subject, Department, ClassTeacher, SubjectTeacher, StudentMark,
-    Student, TeacherAttendance, 
+    Student, TeacherAttendance, StudentAttendance, StudentClassHistory,
+    TermConfig, Holiday, Event
 )
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 from django.utils.translation import gettext_lazy as _
 from django import forms
 from django.contrib.auth.hashers import make_password
+from django.utils import timezone
 
 class UserAdminForm(forms.ModelForm):
     class Meta:
         model = User
         fields = [
-            'staff_id', 'license_number', 'email', 'first_name',
-            'last_name', 'password', 'role', 'district', 'school', 'circuit'
+            'staff_id', 'license_number', 'email', 'first_name', 'last_name',
+            'password', 'role', 'sex', 'district', 'school', 'circuit'
         ]
         widgets = {
-            'password': forms.PasswordInput(render_value=True)  # Ensures password input field hides text
+            'password': forms.PasswordInput(render_value=True)
         }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
 
-        # Hide fields initially
+        # Hide location fields by default
         self.fields['district'].widget.attrs['style'] = 'display:none;'
         self.fields['school'].widget.attrs['style'] = 'display:none;'
         self.fields['circuit'].widget.attrs['style'] = 'display:none;'
 
-        # Populate field choices dynamically
+        # Populate choice fields
         self.fields['district'].queryset = District.objects.all()
         self.fields['school'].queryset = School.objects.all()
         self.fields['circuit'].queryset = Circuit.objects.all()
 
-        # Show fields based on role
-        if self.instance.pk:  # Only for editing existing users
+        # Show the correct location field based on the role
+        if self.instance.pk:
             if self.instance.role == 'cis':
                 self.fields['district'].widget = forms.Select()
             elif self.instance.role == 'siso':
@@ -54,42 +56,40 @@ class UserAdminForm(forms.ModelForm):
         if role == "siso" and not cleaned_data.get("circuit"):
             raise ValidationError("SISO users must be assigned to a circuit.")
         if role in ["headteacher", "teacher"] and not cleaned_data.get("school"):
-            raise ValidationError(f"{role} must be assigned to a school.")
+            raise ValidationError(f"{role.capitalize()} must be assigned to a school.")
 
         return cleaned_data
 
     def save(self, commit=True):
         user = super().save(commit=False)
-
-        # Hash password before saving
         if self.cleaned_data.get('password'):
             user.password = make_password(self.cleaned_data['password'])
-
         if commit:
             user.save()
         return user
 
+
 class UserAdmin(admin.ModelAdmin):
     form = UserAdminForm
     list_display = [
-        'staff_id', 'license_number', 'email', 'role', 'first_name', 'last_name',
-        'district', 'circuit', 'school'
+        'staff_id', 'license_number', 'email', 'role', 'sex', 'first_name',
+        'last_name', 'district', 'circuit', 'school'
     ]
     search_fields = ['staff_id', 'email', 'first_name', 'last_name']
-    list_filter = ['role', 'district', 'circuit', 'school']
+    list_filter = ['role', 'sex', 'district', 'circuit', 'school']
 
     def get_assigned_circuit(self, obj):
         return obj.circuit.name if obj.circuit else "No Circuit Assigned"
     get_assigned_circuit.short_description = "Circuit"
 
     class Media:
-        js = ('js/user_dynamic_fields.js',)  # Ensures dynamic field behavior in admin
+        js = ('js/user_dynamic_fields.js',)
 
     fieldsets = (
         (None, {
             'fields': (
                 'staff_id', 'license_number', 'email', 'first_name', 'last_name',
-                'password', 'role', 'district', 'circuit', 'school'
+                'password', 'role', 'sex', 'district', 'circuit', 'school'
             ),
         }),
         ('Permissions', {
@@ -98,13 +98,12 @@ class UserAdmin(admin.ModelAdmin):
     )
 
     def save_model(self, request, obj, form, change):
-        """Ensure password is hashed before saving"""
         if form.cleaned_data.get('password') and not obj.password.startswith('pbkdf2_sha256$'):
             obj.password = make_password(form.cleaned_data['password'])
         super().save_model(request, obj, form, change)
 
-admin.site.register(User, UserAdmin)
 
+admin.site.register(User, UserAdmin)
 
 class DistrictAdmin(admin.ModelAdmin):
     list_display = ('name', 'region', 'get_assigned_cis')
@@ -133,18 +132,50 @@ class CircuitAdmin(admin.ModelAdmin):
         return f"{obj.siso.first_name} {obj.siso.last_name}" if obj.siso else "No SISO"
     siso_display.short_description = 'SISO'
 
+
 @admin.register(School)
 class SchoolAdmin(admin.ModelAdmin):
-    list_display = ('name', 'school_code', 'circuit', 'district', 'headteacher_display', 'departments_display')
-    search_fields = ('name', 'circuit__name', 'district__name')
+    list_display = (
+        'name',
+        'school_code',
+        'circuit',
+        'district',
+        'headteacher_display',
+    )
+    list_filter = (
+        'circuit',
+        'district',
+        'department',
+    )
+    search_fields = (
+        'name',
+        'school_code',
+        'headteacher__first_name',
+        'headteacher__last_name',
+    )
+    ordering = ('name',)
+    
+    # ManyToMany widget
+    filter_horizontal = ('department',)
+
+    fieldsets = (
+        ('Basic Information', {
+            'fields': ('name', 'school_code')
+        }),
+        ('Location', {
+            'fields': ('circuit', 'district')
+        }),
+        ('Staff & Departments', {
+            'fields': ('headteacher', 'department')
+        }),
+    )
 
     def headteacher_display(self, obj):
-        return f"{obj.headteacher.first_name} {obj.headteacher.last_name}" if obj.headteacher else "No Headteacher"
+        if obj.headteacher:
+            return f"{obj.headteacher.get_full_name()} ({obj.headteacher.username})"
+        return "-"
     headteacher_display.short_description = 'Headteacher'
 
-    def departments_display(self, obj):
-        return ", ".join([dept.name for dept in obj.department.all()]) if obj.department.exists() else "No Department"
-    departments_display.short_description = 'Departments'
 
 
 # Registering the Result model
@@ -278,17 +309,41 @@ class StudentMarkAdmin(admin.ModelAdmin):
         return queryset.select_related('student', 'subject', 'class_group')
     
 
+from django.contrib import admin
+from .models import Student
+
+from django.contrib import admin
+from .models import Student
+
 @admin.register(Student)
 class StudentAdmin(admin.ModelAdmin):
-    list_display = ('first_name', 'last_name', 'school', 'class_group', 'circuit', 'district')
-    list_filter = ('school', 'class_group', 'circuit', 'district')
-    search_fields = ('first_name', 'last_name', 'school__name')
-    autocomplete_fields = ('school', 'class_group', 'circuit', 'district')
+    list_display = (
+        'admission_number', 'first_name', 'middle_name', 'last_name',
+        'sex', 'date_of_birth', 'school', 'circuit', 'district'
+    )
+    search_fields = (
+        'admission_number', 'first_name', 'middle_name', 'last_name',
+        'school__name', 'circuit__name', 'district__name', 'class_history__class_group__name'
+    )
+    list_filter = ('sex', 'school', 'circuit', 'district')
     ordering = ('last_name', 'first_name')
+    readonly_fields = ()
 
-    def get_queryset(self, request):
-        queryset = super().get_queryset(request)
-        return queryset.select_related('school', 'class_group', 'circuit', 'district')
+    fieldsets = (
+        ('Personal Info', {
+            'fields': (
+                'first_name', 'middle_name', 'last_name',
+                'date_of_birth', 'sex'
+            )
+        }),
+        ('School Details', {
+            'fields': (
+                'admission_number', 'school', 'circuit', 'district'
+            )
+        }),
+        
+    )
+
 
 
 @admin.register(TeacherAttendance)
@@ -332,5 +387,106 @@ class TeacherAttendanceAdmin(admin.ModelAdmin):
         if obj.was_present:
             return "Late" if obj.is_late else "On Time"
         return "Absent"
+
+@admin.register(StudentAttendance)
+class StudentAttendanceAdmin(admin.ModelAdmin):
+    list_display = (
+        'student', 'class_id', 'date', 'academic_year', 'term',
+        'was_present', 'recorded_by'
+    )
+    list_filter = ('academic_year', 'term', 'was_present', 'class_id')
+    search_fields = ('student__user__first_name', 'student__user__last_name', 'student__admission_number')
+    date_hierarchy = 'date'
+    ordering = ('-date',)
+
+@admin.register(StudentClassHistory)
+class StudentClassHistoryAdmin(admin.ModelAdmin):
+    list_display = ('student', 'class_group', 'academic_year', 'is_current')
+    list_filter = ('academic_year', 'class_group', 'is_current')
+    search_fields = ('student__user__first_name', 'student__user__last_name', 'student__admission_number')
+    ordering = ('-academic_year',)
+
+
+class HolidayInline(admin.TabularInline):
+    model = Holiday
+    extra = 1
+    fields = ('date', 'description')
+    ordering = ('date',)
+
+    def _is_term_ended(self, obj):
+        return obj and obj.end_date and obj.end_date < timezone.now().date()
+
+    def has_change_permission(self, request, obj=None):
+        if self._is_term_ended(obj):
+            return False
+        return super().has_change_permission(request, obj)
+
+    def has_add_permission(self, request, obj=None):
+        if self._is_term_ended(obj):
+            return False
+        return super().has_add_permission(request, obj)
+
+    def has_delete_permission(self, request, obj=None):
+        if self._is_term_ended(obj):
+            return False
+        return super().has_delete_permission(request, obj)
+
+    def save_model(self, request, obj, form, change):
+        term_config = obj.termconfig
+        obj.academic_year = term_config.academic_year
+        obj.term = term_config.term
+        obj.school = term_config.school
+        super().save_model(request, obj, form, change)
+
+
+class EventInline(admin.TabularInline):
+    model = Event
+    extra = 1
+    fields = ('date', 'description')
+    ordering = ('date',)
+
+    def _is_term_ended(self, obj):
+        return obj and obj.end_date and obj.end_date < timezone.now().date()
+
+    def has_change_permission(self, request, obj=None):
+        if self._is_term_ended(obj):
+            return False
+        return super().has_change_permission(request, obj)
+
+    def has_add_permission(self, request, obj=None):
+        if self._is_term_ended(obj):
+            return False
+        return super().has_add_permission(request, obj)
+
+    def has_delete_permission(self, request, obj=None):
+        if self._is_term_ended(obj):
+            return False
+        return super().has_delete_permission(request, obj)
+
+    def save_model(self, request, obj, form, change):
+        term_config = obj.termconfig
+        obj.academic_year = term_config.academic_year
+        obj.term = term_config.term
+        obj.school = term_config.school
+        super().save_model(request, obj, form, change)
+
+
+@admin.register(TermConfig)
+class TermConfigAdmin(admin.ModelAdmin):
+    list_display = ("school", "academic_year", "term", "start_date", "end_date")
+    list_filter = ("academic_year", "term", "school")
+    search_fields = ("school__name", "academic_year", "term")
+    ordering = ("-academic_year", "term")
+
+    fieldsets = (
+        ("Term Information", {
+            "fields": ("school", "academic_year", "term")
+        }),
+        ("Dates", {
+            "fields": ("start_date", "end_date")
+        }),
+    )
+
+    inlines = [HolidayInline, EventInline]
 
 

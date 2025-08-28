@@ -6,110 +6,214 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Subject Performance Analysis</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css">
+    <link rel="stylesheet" href="{% static 'css/dashboard.css' %}">
     <link rel="icon" type="image/png" href="{% static 'edu favicon.png' %}">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <style>
+        :root {
+            --teal-50: #e6f7f5;
+            --teal-100: #ccefee;
+            --teal-200: #99e0db;
+            --teal-300: #66d1c8;
+            --teal-400: #2fbfb1;
+            --teal-500: #16998a;
+            --teal-600: #0f7a69;
+            --teal-700: #0b6051;
+            --teal-800: #083f38;
+            --teal-900: #052922;
+            --teal-red-500: #cb3a46;
+            --teal-red-600: #b32f3b;
+        }
+        
         .table-container {
             max-height: 500px;
             overflow-x: auto;
             overflow-y: auto;
         }
+        
         thead th {
             position: sticky;
             top: 0;
-            background: #fff;
+            background: var(--teal-50) !important;
             z-index: 10;
         }
-        body {
-            font-family: 'Calibri', sans-serif;
-            margin: 0;
-            background-color: #e0f7fa;
-            padding-top: 50px; /* Ensures content doesn't overlap with navbar */
-        }
-
-        .navbar {
-            background-color: #003a3b;
-            color: white;
-            position: fixed;
-            width: 100%;
-            top: 0;
-            z-index: 1000;
-            padding: 10px 20px;
-        }
-
-        .logo-img {
-            max-width: 120px;
-            height: auto;
-        }
-
-        .container {
-            margin-left: 100px;
-            margin-top: 20px;
-            padding: 20px;
-        }
-
-        @media (max-width: 768px) {
-            .container {
-                margin-left: 60px;
-            }
-        }
-
-        @media (max-width: 480px) {
-            .container {
-                margin-left: 0px;
-            }
-            .logo-img {
-                max-width: 90px;
-                height: auto;
-            }
-        }
-
+        
         .card {
-            border-radius: 10px;
-            box-shadow: 2px 2px 10px rgba(0, 0, 0, 0.1);
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0, 107, 97, 0.12);
+            border: none;
+            transition: transform 0.3s ease;
         }
+        
+        .card:hover {
+            transform: translateY(-5px);
+        }
+        
+        .card-title {
+            color: var(--teal-800);
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
         .text-center {
-            color: rgb(1, 107, 107);
+            color: var(--teal-700);
         }
-
+        
+        .btn-outline-primary {
+            color: var(--teal-600);
+            border-color: var(--teal-600);
+        }
+        
+        .btn-outline-primary:hover {
+            background-color: var(--teal-600);
+            border-color: var(--teal-600);
+            color: white;
+        }
+        
+        .form-label {
+            font-weight: 500;
+            color: var(--teal-700);
+        }
+        
+        .form-select {
+            border-radius: 8px;
+            border: 1px solid var(--teal-200);
+        }
+        
+        .table-hover tbody tr:hover {
+            background-color: var(--teal-50);
+        }
+        
+        .performance-badge {
+            padding: 4px 10px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 500;
+        }
+        
+        .badge-high {
+            background-color: rgba(22, 153, 138, 0.15);
+            color: var(--teal-700);
+        }
+        
+        .badge-medium {
+            background-color: rgba(255, 193, 7, 0.15);
+            color: #d39e00;
+        }
+        
+        .badge-low {
+            background-color: rgba(203, 58, 70, 0.15);
+            color: var(--teal-red-600);
+        }
+        
+        .stats-card {
+            text-align: center;
+            padding: 20px 15px;
+            border-radius: 12px;
+            background: white;
+            box-shadow: 0 4px 12px rgba(0, 107, 97, 0.1);
+        }
+        
+        .stats-value {
+            font-size: 28px;
+            font-weight: 700;
+            color: var(--teal-700);
+            margin: 10px 0;
+        }
+        
+        .stats-label {
+            font-size: 14px;
+            color: var(--teal-600);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+        }
+        
+        .stats-trend {
+            font-size: 14px;
+            margin-top: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+        }
+        
+        .trend-up {
+            color: var(--teal-600);
+        }
+        
+        .trend-down {
+            color: var(--teal-red-500);
+        }
+        
+        .chart-container {
+            position: relative;
+            height: 300px;
+            width: 100%;
+        }
+        
         /* Shrink table font and padding on smaller screens */
-        @media (max-width: 480px) {
+        @media (max-width: 768px) {
             .responsive-shrink-table {
-                font-size: 0.6rem;
+                font-size: 0.75rem;
             }
 
             .responsive-shrink-table th,
             .responsive-shrink-table td {
-                white-space: normal; /* Allow wrapping */
+                white-space: normal;
                 word-break: break-word;
                 text-align: center;
+                padding: 8px 5px;
             }
 
             .responsive-shrink-table th {
                 font-weight: 600;
             }
+            
+            .stats-card {
+                padding: 15px 10px;
+            }
+            
+            .stats-value {
+                font-size: 22px;
+            }
+        }
+        
+        @media (max-width: 480px) {
+            .responsive-shrink-table {
+                font-size: 0.65rem;
+            }
+            
+            .card-title {
+                font-size: 1.1rem;
+            }
         }
     </style>
 </head>
 <body>
-    <nav class="navbar navbar-expand-lg navbar-dark">
-        <div class="container-fluid d-flex justify-content-between">
-            <a href="{% url 'dashboards:subject_teacher_dashboard' %}">
-                <img src="{% static 'edutrack logo official.png' %}" alt="Edutrack360 Logo" class="logo-img">
-            </a>
-        </div>
-    </nav>
-    <div class="container py-5">
-        <div class="card shadow-sm border-0 mb-4">
+   {% if request.user.teacher_profile.class_teacher_profile_set.exists %}
+    {% include "teacher/partials/sidebar_class_teacher.html" %}
+{% elif request.user.teacher_profile.subject_teacher_profile_set.exists %}
+    {% include "teacher/partials/sidebar_subject_teacher.html" %}
+{% endif %}
+    </div>
+    <div class="main-content">
+        <div class="card mb-4">
             <div class="card-body">
-                <h3 class="card-title mb-4 text-secondary">Subject Performance Analysis <span class=""></span></h3>
+                <h3 class="card-title mb-4"><i class="fas fa-chart-line"></i> Subject Performance Analysis</h3>
     
                 <!-- Filters -->
                 <form method="get" class="row g-3 align-items-end">
                     <div class="col-md-3">
-                        <label class="form-label fw-semibold">Academic Year</label>
+                        <label class="form-label">Academic Year</label>
                         <select name="academic_year" class="form-select">
                             {% for year in academic_years %}
                                 <option value="{{ year }}" {% if year == selected_year %}selected{% endif %}>{{ year }}</option>
@@ -117,7 +221,7 @@
                         </select>
                     </div>
                     <div class="col-md-2">
-                        <label class="form-label fw-semibold">Term</label>
+                        <label class="form-label">Term</label>
                         <select name="term" class="form-select">
                             {% for term in terms %}
                                 <option value="{{ term }}" {% if term == selected_term %}selected{% endif %}>{{ term }}</option>
@@ -125,7 +229,7 @@
                         </select>
                     </div>
                     <div class="col-md-3">
-                        <label class="form-label fw-semibold">Subject</label>
+                        <label class="form-label">Subject</label>
                         <select name="subject" class="form-select">
                             {% for subject in subjects %}
                                 <option value="{{ subject }}" {% if subject == selected_subject %}selected{% endif %}>{{ subject }}</option>
@@ -133,7 +237,7 @@
                         </select>
                     </div>
                     <div class="col-md-2">
-                        <label class="form-label fw-semibold">Class</label>
+                        <label class="form-label">Class</label>
                         <select name="class_group" class="form-select">
                             {% for cls in assigned_classes %}
                                 <option value="{{ cls.id }}" {% if cls.id|stringformat:"s" == selected_class %}selected{% endif %}>{{ cls.name }}</option>
@@ -141,22 +245,71 @@
                         </select>
                     </div>
                     <div class="col-md-2">
-                        <button class="btn btn-outline-primary w-100"><i class="bi bi-filter"></i> Filter</button>
+                        <button class="btn btn-outline-primary w-100"><i class="fas fa-filter"></i> Filter</button>
                     </div>
                 </form>
             </div>
         </div>
+        
+        <!-- Performance Summary Cards -->
+        <div class="row mb-4">
+            <div class="col-md-3 col-sm-6 mb-3">
+                <div class="stats-card">
+                    <div class="stats-label"><i class="fas fa-user-graduate"></i> Total Students</div>
+                    <div class="stats-value">{{ student_rows|length }}</div>
+                    <div class="stats-trend trend-up"><i class="fas fa-arrow-up"></i> From last term</div>
+                </div>
+            </div>
+            <div class="col-md-3 col-sm-6 mb-3">
+                <div class="stats-card">
+                    <div class="stats-label"><i class="fas fa-chart-line"></i> Average Score</div>
+                    <div class="stats-value">{{ class_average_row.mark }}</div>
+                    <div class="stats-trend trend-up"><i class="fas fa-arrow-up"></i> Improved</div>
+                </div>
+            </div>
+            <div class="col-md-3 col-sm-6 mb-3">
+                <div class="stats-card">
+                    <div class="stats-label"><i class="fas fa-trophy"></i> Top Score</div>
+                    <div class="stats-value">
+                        {% with top_student=student_rows|first %}
+                            {{ top_student.mark }}
+                        {% endwith %}
+                    </div>
+                    <div class="stats-trend">
+                        {% with top_student=student_rows|first %}
+                            {{ top_student.name }}
+                        {% endwith %}
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3 col-sm-6 mb-3">
+                <div class="stats-card">
+                    <div class="stats-label"><i class="fas fa-exclamation-circle"></i> Needs Attention</div>
+                    <div class="stats-value">
+                        {% with count=0 %}
+                            {% for row in student_rows %}
+                                {% if row.mark < 50 %}
+                                    {{ count|add:1 }}
+                                {% endif %}
+                            {% endfor %}
+                        {% endwith %}
+                    </div>
+                    <div class="stats-trend trend-down"><i class="fas fa-arrow-down"></i> From last term</div>
+                </div>
+            </div>
+        </div>
     
         <!-- Student Performance -->
-        <div class="card shadow-sm border-0 mb-5">
+        <div class="card mb-4">
             <div class="card-body">
-                <h5 class="card-title text-secondary">🎓 Student Performance - <span class="text-dark">{{ selected_subject }}</span></h5>
-                <div class="table-responsive mt-3">
-                    <table class="table table-sm table-striped table-hover align-middle">
+                <h5 class="card-title"><i class="fas fa-user-graduate"></i> Student Performance - {{ selected_subject }}</h5>
+                <div class="table-responsive mt-3 table-container">
+                    <table class="table table-sm table-hover align-middle responsive-shrink-table">
                         <thead class="table-light">
                             <tr>
                                 <th>Student Name</th>
-                                <th>{{ selected_subject }}</th>
+                                <th>Score</th>
+                                <th>Performance</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -164,12 +317,22 @@
                                 <tr>
                                     <td>{{ row.name }}</td>
                                     <td>{{ row.mark }}</td>
+                                    <td>
+                                        {% if row.mark >= 70 %}
+                                            <span class="performance-badge badge-high">High</span>
+                                        {% elif row.mark >= 50 %}
+                                            <span class="performance-badge badge-medium">Medium</span>
+                                        {% else %}
+                                            <span class="performance-badge badge-low">Low</span>
+                                        {% endif %}
+                                    </td>
                                 </tr>
                             {% endfor %}
                             {% if class_average_row %}
                                 <tr class="table-warning fw-bold">
                                     <td>{{ class_average_row.name }}</td>
                                     <td>{{ class_average_row.mark }}</td>
+                                    <td>Class Average</td>
                                 </tr>
                             {% endif %}
                         </tbody>
@@ -177,26 +340,27 @@
                 </div>
             </div>
         </div>
-        <div class="row mb-5">
-            <!--Score Distribution Doughnut Chart -->
+        
+        <div class="row mb-4">
+            <!-- Score Distribution Doughnut Chart -->
             <div class="col-md-6 mb-4">
-                <div class="card h-100 shadow-sm border-0">
+                <div class="card h-100">
                     <div class="card-body">
-                        <h6 class="card-title text-secondary">Score Distribution</h6>
-                        <div class="chart-container" style="position: relative; width: 100%; max-width: 400px; margin: auto;">
+                        <h6 class="card-title"><i class="fas fa-chart-pie"></i> Score Distribution</h6>
+                        <div class="chart-container">
                             <canvas id="scorePieChart"></canvas>
                         </div>
                     </div>
                 </div>
             </div>
         
-            <!-- 🧊 Bar Chart -->
+            <!-- Performance Bar Chart -->
             <div class="col-md-6 mb-4">
-                <div class="card h-100 shadow-sm border-0">
+                <div class="card h-100">
                     <div class="card-body">
-                        <h6 class="card-title text-secondary">Performance Bar Chart</h6>
-                        <div id="heatmapContainer" class="d-flex flex-wrap gap-2">
-                            <!-- Filled by JS -->
+                        <h6 class="card-title"><i class="fas fa-chart-bar"></i> Performance Overview</h6>
+                        <div class="chart-container">
+                            <canvas id="performanceBarChart"></canvas>
                         </div>
                     </div>
                 </div>
@@ -204,9 +368,9 @@
         </div>        
     
         <!-- Termly Performance Trend -->
-        <div class="card shadow-sm border-0 mb-5">
+        <div class="card mb-4">
             <div class="card-body">
-                <h5 class="card-title text-secondary">📈 Termly Performance Trend</h5>
+                <h5 class="card-title"><i class="fas fa-calendar-alt"></i> Termly Performance Trend</h5>
                 <div class="table-responsive mt-3">
                     <table class="table table-bordered table-hover text-center">
                         <thead class="table-light">
@@ -224,9 +388,11 @@
                             </tr>
                         </tbody>
                     </table>
-                    <div class="mt-4">
-                        <h7 class="card-title text-secondary">Termly Performance Chart</h7>
-                        <canvas id="termLineChart" height="100"></canvas>
+                </div>
+                <div class="mt-4">
+                    <h6 class="card-title"><i class="fas fa-chart-area"></i> Termly Performance Chart</h6>
+                    <div class="chart-container">
+                        <canvas id="termRadarChart"></canvas>
                     </div>
                 </div>
             </div>
@@ -234,9 +400,9 @@
         {{ term_chart|json_script:"term-chart-data" }}
 
         <!-- Yearly Performance Trend -->
-        <div class="card shadow-sm border-0">
+        <div class="card mb-4">
             <div class="card-body">
-                <h5 class="card-title text-secondary">📆 Yearly Performance Trend</h5>
+                <h5 class="card-title"><i class="fas fa-calendar"></i> Yearly Performance Trend</h5>
                 <div class="table-responsive mt-3">
                     <table class="table table-bordered table-hover text-center">
                         <thead class="table-light">
@@ -254,9 +420,11 @@
                             </tr>
                         </tbody>
                     </table>
-                    <div class="mt-4">
-                        <h7 class="card-title text-secondary">Yearly Performance Chart</h7>
-                        <canvas id="yearLineChart" height="100"></canvas>
+                </div>
+                <div class="mt-4">
+                    <h6 class="card-title"><i class="fas fa-chart-area"></i> Yearly Performance Chart</h6>
+                    <div class="chart-container">
+                        <canvas id="yearBarChart"></canvas>
                     </div>
                 </div>
             </div>
@@ -264,12 +432,63 @@
         
         {{ year_chart|json_script:"year-chart-data" }}
 
+        <!-- Top Performers and Needs Improvement Cards -->
+        <div class="row mb-4">
+            <!-- Top Performers -->
+            <div class="col-md-6 mb-4">
+                <div class="card h-100">
+                    <div class="card-body">
+                        <h5 class="card-title"><i class="fas fa-trophy"></i> Top Performers</h5>
+                        <div class="list-group mt-3">
+                            {% for row in student_rows|slice:":5" %}
+                                {% if row.mark >= 70 %}
+                                    <div class="list-group-item d-flex justify-content-between align-items-center">
+                                        <div>
+                                            <span class="fw-bold">{{ row.name }}</span>
+                                            <br>
+                                            <small class="text-muted">{{ selected_subject }}</small>
+                                        </div>
+                                        <span class="badge bg-teal rounded-pill">{{ row.mark }}</span>
+                                    </div>
+                                {% endif %}
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Needs Improvement -->
+            <div class="col-md-6 mb-4">
+                <div class="card h-100">
+                    <div class="card-body">
+                        <h5 class="card-title"><i class="fas fa-hand-holding-heart"></i> Needs Improvement</h5>
+                        <div class="list-group mt-3">
+                            {% for row in student_rows %}
+                                {% if row.mark < 50 %}
+                                    <div class="list-group-item d-flex justify-content-between align-items-center">
+                                        <div>
+                                            <span class="fw-bold">{{ row.name }}</span>
+                                            <br>
+                                            <small class="text-muted">{{ selected_subject }}</small>
+                                        </div>
+                                        <span class="badge bg-teal-red rounded-pill">{{ row.mark }}</span>
+                                    </div>
+                                {% endif %}
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
         
-        <div class="shadow-sm border rounded px-4 py-3 mt-4 text-end">
-            <a href="{% url 'teacher:download_subject_analysis_pdf' %}?academic_year={{ selected_year }}&term={{ selected_term }}&subject={{ selected_subject }}&class_group={{ selected_class }}" 
-               class="btn btn-outline-primary w-100">
-                ⬇️ Download PDF Report
-            </a>
+        <!-- Download Button -->
+        <div class="card">
+            <div class="card-body text-center">
+                <a href="{% url 'teacher:download_subject_analysis_pdf' %}?academic_year={{ selected_year }}&term={{ selected_term }}&subject={{ selected_subject }}&class_group={{ selected_class }}" 
+                   class="btn btn-outline-primary btn-lg">
+                    <i class="fas fa-download"></i> Download PDF Report
+                </a>
+            </div>
         </div>
     </div>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
@@ -298,7 +517,7 @@
                                 {{ bucket_0_39 }}
                             ],
                             backgroundColor: [
-                                '#146c43', '#28a745', '#51cf66', '#a9e34b',
+                                '#0f7a69', '#2fbfb1', '#66d1c8', '#99e0db',
                                 '#ffd43b', '#ffa94d', '#ff922b', '#fa5252', '#e03131'
                             ],
                             borderWidth: 1
@@ -308,114 +527,157 @@
                         responsive: true,
                         maintainAspectRatio: false,
                         plugins: {
-                            legend: { position: 'bottom' }
-                        }
-                    }
-                });
-            }
-        
-            // === Bar Chart === (Replacing Heatmap)
-            const heatmapData = {{ heatmap_data|safe }};
-            const heatmapContainer = document.getElementById('heatmapContainer');
-            if (heatmapContainer && heatmapData.length) {
-                const names = heatmapData.map(item => item.name);
-                const scores = heatmapData.map(item => item.mark);
-        
-                const barCanvas = document.createElement('canvas');
-                heatmapContainer.innerHTML = '';  // Clear old heatmap
-                heatmapContainer.appendChild(barCanvas);
-        
-                new Chart(barCanvas.getContext('2d'), {
-                    type: 'bar',
-                    data: {
-                        labels: names,
-                        datasets: [{
-                            label: 'Student Scores',
-                            data: scores,
-                            backgroundColor: scores.map(mark => {
-                                if (mark >= 90) return '#146c43';
-                                if (mark >= 80) return '#28a745';
-                                if (mark >= 70) return '#51cf66';
-                                if (mark >= 60) return '#a9e34b';
-                                if (mark >= 55) return '#ffd43b';
-                                if (mark >= 50) return '#ffa94d';
-                                if (mark >= 45) return '#ff922b';
-                                if (mark >= 40) return '#fa5252';
-                                return '#e03131';
-                            })
-                        }]
-                    },
-                    options: {
-                        responsive: true,
-                        plugins: {
-                            legend: { display: false }
-                        },
-                        scales: {
-                            y: {
-                                beginAtZero: true,
-                                ticks: { stepSize: 10 }
+                            legend: { 
+                                position: 'bottom',
+                                labels: {
+                                    font: {
+                                        size: 11
+                                    }
+                                }
                             }
                         }
                     }
                 });
             }
-        
-            const termChartData = JSON.parse(document.getElementById("term-chart-data").textContent || "null");
-            const yearChartData = JSON.parse(document.getElementById("year-chart-data").textContent || "null");
-        
-            // === Term Line Chart ===
-            const termCtx = document.getElementById('termLineChart')?.getContext('2d');
-            if (termCtx && termChartData) {
-                new Chart(termCtx, {
-                    type: 'line',
+            
+            // === Performance Bar Chart ===
+            const performanceBarCtx = document.getElementById('performanceBarChart')?.getContext('2d');
+            if (performanceBarCtx) {
+                const studentNames = [
+                    {% for row in student_rows|slice:":10" %}
+                        "{{ row.name|truncatechars:15 }}",
+                    {% endfor %}
+                ];
+                
+                const studentScores = [
+                    {% for row in student_rows|slice:":10" %}
+                        {{ row.mark }},
+                    {% endfor %}
+                ];
+                
+                new Chart(performanceBarCtx, {
+                    type: 'bar',
                     data: {
-                        labels: termChartData.labels,
+                        labels: studentNames,
                         datasets: [{
-                            label: 'Class Average',
-                            data: termChartData.data,
-                            borderColor: '#0d6efd',
-                            backgroundColor: 'rgba(13,110,253,0.2)',
-                            tension: 0.3,
-                            fill: true
+                            label: 'Scores',
+                            data: studentScores,
+                            backgroundColor: studentScores.map(score => {
+                                if (score >= 70) return '#0f7a69';
+                                if (score >= 50) return '#ffd43b';
+                                return '#fa5252';
+                            }),
+                            borderWidth: 0,
+                            borderRadius: 4
                         }]
                     },
                     options: {
                         responsive: true,
-                        plugins: { legend: { display: false }},
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                display: false
+                            }
+                        },
                         scales: {
-                            y: { beginAtZero: true, ticks: { precision: 0 } }
+                            y: {
+                                beginAtZero: true,
+                                max: 100,
+                                title: {
+                                    display: true,
+                                    text: 'Scores'
+                                }
+                            },
+                            x: {
+                                title: {
+                                    display: true,
+                                    text: 'Students'
+                                }
+                            }
                         }
                     }
                 });
             }
-        
-            // === Year Line Chart ===
-            const yearCtx = document.getElementById('yearLineChart')?.getContext('2d');
-            if (yearCtx && yearChartData) {
-                new Chart(yearCtx, {
-                    type: 'line',
+            
+            // === Term Radar Chart ===
+            const termChartData = JSON.parse(document.getElementById("term-chart-data").textContent || "null");
+            const termRadarCtx = document.getElementById('termRadarChart')?.getContext('2d');
+            if (termRadarCtx && termChartData) {
+                new Chart(termRadarCtx, {
+                    type: 'radar',
                     data: {
-                        labels: yearChartData.labels,
+                        labels: termChartData.labels,
                         datasets: [{
-                            label: 'Class Average',
-                            data: yearChartData.data,
-                            borderColor: '#198754',
-                            backgroundColor: 'rgba(25,135,84,0.2)',
-                            tension: 0.3,
-                            fill: true
+                            label: 'Performance',
+                            data: termChartData.data,
+                            backgroundColor: 'rgba(15, 122, 105, 0.2)',
+                            borderColor: '#0f7a69',
+                            pointBackgroundColor: '#0f7a69',
+                            pointBorderColor: '#fff',
+                            pointHoverBackgroundColor: '#fff',
+                            pointHoverBorderColor: '#0f7a69'
                         }]
                     },
                     options: {
                         responsive: true,
-                        plugins: { legend: { display: false }},
+                        maintainAspectRatio: false,
                         scales: {
-                            y: { beginAtZero: true, ticks: { precision: 0 } }
+                            r: {
+                                angleLines: {
+                                    display: true
+                                },
+                                suggestedMin: 0,
+                                suggestedMax: 100
+                            }
+                        }
+                    }
+                });
+            }
+            
+            // === Year Bar Chart ===
+            const yearChartData = JSON.parse(document.getElementById("year-chart-data").textContent || "null");
+            const yearBarCtx = document.getElementById('yearBarChart')?.getContext('2d');
+            if (yearBarCtx && yearChartData) {
+                new Chart(yearBarCtx, {
+                    type: 'bar',
+                    data: {
+                        labels: yearChartData.labels,
+                        datasets: [{
+                            label: 'Yearly Performance',
+                            data: yearChartData.data,
+                            backgroundColor: '#0f7a69',
+                            borderWidth: 0,
+                            borderRadius: 4
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                display: false
+                            }
+                        },
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                max: 100,
+                                title: {
+                                    display: true,
+                                    text: 'Average Score'
+                                }
+                            },
+                            x: {
+                                title: {
+                                    display: true,
+                                    text: 'Academic Year'
+                                }
+                            }
                         }
                     }
                 });
             }
         });
     </script>
-        
 </body>
 </html>

@@ -39,18 +39,9 @@
             padding: 20px;
         }
 
-        .nav-pills .nav-link.active {
-            color: white !important;
-        }
         @media (max-width: 768px) {
-            .nav-pills .nav-link {
-                font-size: 14px;
-                padding: 6px 10px;
-                margin: 0 4px;
-            }
-
-            .nav-pills .nav-link i {
-                font-size: 14px;
+            .container {
+                margin-left: 60px;
             }
         }
 
@@ -58,55 +49,13 @@
             .container {
                 margin-left: 0px;
             }
-            .nav-pills .nav-link {
-                font-size: 12px;
-                padding: 4px 8px;
-                margin: 0 2px;
-            }
-
-            .nav-pills .nav-link i {
-                font-size: 12px;
-            }
-        }
-        @media (max-width: 768px) {
-            .tab-content .tab-pane {
-                padding: 15px;
-            }
-
-            .tab-content h4 {
-                font-size: 18px;
-            }
-
-            .form-control {
-                font-size: 14px;
-                padding: 8px 10px;
-            }
-
-            .btn {
-                font-size: 14px;
-                padding: 10px;
+            .logo-img {
+                max-width: 90px;
+                height: auto;
             }
         }
 
-        @media (max-width: 480px) {
-            .tab-content .tab-pane {
-                padding: 10px;
-            }
-
-            .tab-content h4 {
-                font-size: 16px;
-            }
-
-            .form-control {
-                font-size: 13px;
-                padding: 6px 8px;
-            }
-
-            .btn {
-                font-size: 13px;
-                padding: 8px;
-            }
-        }
+        
         @media (max-width: 768px) {
             .logo-img {
                 max-width: 80px;
@@ -189,49 +138,59 @@
                         {% csrf_token %}
 
                         <div class="mb-3">
-                        <label for="staff_id" class="form-label">Staff ID</label>
-                        <input type="number" class="form-control" name="staff_id" required>
+                            <label for="staff_id" class="form-label">Staff ID</label>
+                            <input type="number" class="form-control" name="staff_id" required>
                         </div>
 
                         <div class="mb-3">
-                        <label for="license_number" class="form-label">License Number</label>
-                        <input type="text" class="form-control" name="license_number" required>
+                            <label for="license_number" class="form-label">License Number</label>
+                            <input type="text" class="form-control" name="license_number" required>
                         </div>
 
-                        <div class="row">
-                        <div class="col-md-6 mb-3">
+                        <div class="mb-3">
                             <label for="first_name" class="form-label">First Name</label>
                             <input type="text" class="form-control" name="first_name" required>
                         </div>
-                        <div class="col-md-6 mb-3">
+                        <div class="mb-3">
+                            <label for="middle_name" class="form-label">Middle Name</label>
+                            <input type="text" class="form-control" name="middle_name" required>
+                        </div>
+                        <div class="mb-3">
                             <label for="last_name" class="form-label">Last Name</label>
                             <input type="text" class="form-control" name="last_name" required>
                         </div>
+                            
+                        <div class="mb-3">
+                            <label for="sex" class="form-label">Sex</label>
+                            <select name="sex" id="sex" class="form-select" required>
+                                <option value="">Select Sex</option>
+                                <option value="male" {% if request.POST.sex == 'male' %}selected{% endif %}>Male</option>
+                                <option value="female" {% if request.POST.sex == 'female' %}selected{% endif %}>Female</option>
+                            </select>
                         </div>
 
                         <div class="mb-3">
-                        <label for="email" class="form-label">Email Address</label>
-                        <input type="email" class="form-control" name="email" required>
+                            <label for="email" class="form-label">Email Address</label>
+                            <input type="email" class="form-control" name="email" required>
                         </div>
 
                         <div class="mb-3">
-                        <label for="phone_number" class="form-label">Phone Number</label>
-                        <input type="text" class="form-control" name="phone_number">
+                            <label for="phone_number" class="form-label">Phone Number</label>
+                            <input type="text" class="form-control" name="phone_number">
                         </div>
 
-                        <div class="row">
-                        <div class="col-md-6 mb-3">
+                            
+                        <div class="mb-3">
                             <label for="password1" class="form-label">Password</label>
                             <input type="password" class="form-control" name="password1" required>
                         </div>
-                        <div class="col-md-6 mb-3">
+                        <div class="mb-3">
                             <label for="password2" class="form-label">Confirm Password</label>
                             <input type="password" class="form-control" name="password2" required>
                         </div>
-                        </div>
 
                         <div class="d-grid">
-                        <button type="submit" class="btn btn-primary btn-lg mt-3">Register CIS</button>
+                            <button type="submit" class="btn btn-primary btn-lg mt-3">Register CIS</button>
                         </div>
                     </form>
 
@@ -245,33 +204,20 @@
         </div>
     </div>
     
-    <div class="modal fade" id="logoutModal" tabindex="-1" aria-labelledby="logoutModalLabel" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered custom-modal">
-            <div class="modal-content text-center p-4 shadow-sm rounded-4 border-0">
-                <div class="modal-body px-3">
-                    <div class="mb-3">
-                        <i class="fa fa-exclamation-circle text-warning" style="font-size: 40px;"></i>
+    <div class="modal fade" id="logoutModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered" style="max-width: 320px;">
+            <div class="modal-content shadow-sm border-0 rounded-4">
+                <div class="modal-body text-center px-3 py-4">
+                    <p class="mb-3 fs-6">Are you sure you want to logout?</p>
+                    <div class="d-flex justify-content-between gap-2">
+                    <button type="button" class="btn btn-outline-secondary btn-sm w-50" data-bs-dismiss="modal">
+                        Cancel
+                    </button>
+                    <button type="button" class="btn btn-outline-danger btn-sm w-50" id="confirmLogout">
+                        Logout
+                    </button>
                     </div>
-                    <h5 class="fw-bold mb-2">Are you sure?</h5>
-                    <p class="text-muted small">You want to logout of the system?</p>
                 </div>
-                <div class="d-flex gap-2 px-3 pb-3">
-                    <div class="d-flex gap-2 px-3 pb-3">
-                        <div class="d-flex justify-content-center gap-2 px-3 pb-3">
-                            <div class="d-flex justify-content-center gap-3 px-3 pb-3">
-                                <button type="button" class="btn custom-btn rounded-pill px-4" data-bs-dismiss="modal">
-                                    Cancel
-                                </button>
-                                <button type="button" class="btn custom-btn danger-btn rounded-pill px-4" id="confirmLogout">
-                                    Logout
-                                </button>
-                            </div>
-                            
-                        </div>
-                        
-                    </div>
-                    
-                </div>                
             </div>
         </div>
     </div>

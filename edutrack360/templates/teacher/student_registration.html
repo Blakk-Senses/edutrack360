@@ -1,0 +1,594 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Student Registration</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css">
+  <link rel="stylesheet" href="{% static 'css/dashboard.css' %}">
+  <link rel="icon" type="image/png" href="{% static 'edu favicon.png' %}">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
+  <style>
+    :root {
+      --teal-50: #e0f2f1;
+      --teal-100: #b2dfdb;
+      --teal-200: #80cbc4;
+      --teal-300: #4db6ac;
+      --teal-400: #26a69a;
+      --teal-500: #009688;
+      --teal-600: #00897b;
+      --teal-700: #00796b;
+      --teal-800: #00695c;
+      --teal-900: #004d40;
+      --teal-red: #ff6b6b;
+      --teal-brown: #8d6e63;
+      --color-success: #28a745;
+      --color-danger: #dc3545;
+    }
+
+    #flash-message-container {
+      position: fixed;
+      top: 50px;
+      left: 0;
+      width: 100%;
+      z-index: 1050;
+      margin: 0;
+      padding: 0;
+      pointer-events: none;
+    }
+    .custom-flash-message {
+      font-size: 13px;
+      line-height: 1.2;
+      padding: 6px 16px;
+      margin: 0 auto 8px;
+      max-width: 500px;
+      border-radius: 0 0 8px 8px;
+      color: #fff;
+      pointer-events: auto;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+      user-select: none;
+      display: flex;
+      align-items: center;
+    }
+    .custom-flash-message.success {
+      background-color: var(--color-success);
+    }
+    .custom-flash-message.error {
+      background-color: var(--color-danger);
+    }
+    .custom-flash-message.fade-out {
+      transition: opacity 0.8s ease;
+      opacity: 0;
+    }
+    .custom-flash-message svg {
+      margin-right: 12px;
+      flex-shrink: 0;
+    }
+
+    .dot-present { color: green; font-weight: bold; font-size: 18px; }
+    .dot-absent { color: red; font-weight: bold; font-size: 18px; }
+    table td, table th { padding: 6px 10px; text-align: center; }
+
+    .bg-teal {
+      background-color: var(--teal-700) !important;
+      color: #fff;
+    }
+
+    .modal-content {
+      font-family: 'Segoe UI', sans-serif;
+      font-size: 14px;
+      transition: transform 0.3s ease-in-out;
+      border: none;
+      border-radius: 8px;
+      box-shadow: 0 5px 20px rgba(0,0,0,0.1);
+    }
+
+    .modal-body p {
+      margin: 0;
+    }
+
+    .template-container {
+      border-top: 1px solid #eee;
+      padding-top: 20px;
+    }
+
+    /* Button Styles */
+    .btn-group {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .btn-custom {
+      padding: 12px 20px;
+      font-size: 16px;
+      font-weight: 600;
+      border-radius: 8px;
+      border: none;
+      transition: all 0.3s ease;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-width: 120px;
+      white-space: nowrap;
+      text-align: center;
+    }
+
+    .btn-custom:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 5px 15px rgba(0,0,0,0.15);
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--teal-500), var(--teal-700));
+      color: white;
+    }
+
+    .btn-secondary {
+      background: linear-gradient(135deg, var(--teal-400), var(--teal-600));
+      color: white;
+    }
+
+    .btn-success {
+      background: linear-gradient(135deg, var(--teal-300), var(--teal-500));
+      color: white;
+    }
+
+    .btn-custom.active {
+      box-shadow: inset 0 2px 5px rgba(0,0,0,0.2);
+      transform: none;
+    }
+
+    /* Card Styles */
+    .card {
+      border: none;
+      border-radius: 10px;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+      transition: transform 0.3s ease, box-shadow 0.3s ease;
+    }
+
+    .card:hover {
+      transform: translateY(-5px);
+      box-shadow: 0 8px 25px rgba(0,0,0,0.12);
+    }
+
+    /* Form Styles */
+    .form-control, .form-select {
+      border: 1px solid var(--teal-100);
+      border-radius: 6px;
+      padding: 10px 15px;
+      transition: all 0.3s ease;
+    }
+
+    .form-control:focus, .form-select:focus {
+      border-color: var(--teal-300);
+      box-shadow: 0 0 0 3px rgba(0,150,136,0.2);
+    }
+
+    /* Bulk Upload Dropzone */
+    .dropzone {
+      border: 2px dashed var(--teal-200);
+      border-radius: 8px;
+      padding: 30px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      background-color: rgba(0,150,136,0.05);
+      margin-bottom: 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .dropzone:hover, .dropzone.dragover {
+      background-color: rgba(0,150,136,0.1);
+      border-color: var(--teal-400);
+    }
+
+    .dropzone i {
+      font-size: 48px;
+      color: var(--teal-400);
+    }
+
+    .dropzone-text {
+      margin: 0;
+      color: var(--teal-700);
+      font-weight: 500;
+    }
+
+    .dropzone-subtext {
+      font-size: 14px;
+      color: var(--teal-500);
+      margin: 0;
+    }
+
+    .file-info {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .file-info i {
+      color: var(--teal-500);
+    }
+
+    /* Responsive Adjustments */
+    @media (max-width: 768px) {
+      .btn-group {
+        flex-direction: column;
+        width: 100%;
+      }
+      
+      .btn-custom {
+        width: 100%;
+        padding: 12px;
+      }
+      
+      .dropzone {
+        padding: 20px;
+      }
+    }
+  </style>
+</head>
+<body>
+{% if request.user.teacher_profile.class_teacher_profile_set.exists %}
+    {% include "teacher/partials/sidebar_class_teacher.html" %}
+{% elif request.user.teacher_profile.subject_teacher_profile_set.exists %}
+    {% include "teacher/partials/sidebar_subject_teacher.html" %}
+{% endif %}
+  <div class="main-content">
+  <div id="flash-message-container" aria-live="polite" aria-atomic="true"></div>
+
+  <div class="d-flex justify-content-center mb-4">
+    <div class="btn-group">
+      <button class="btn btn-primary btn-custom active" id="manualUploadBtn">
+        <i class="fas fa-user-plus"></i> Manual Registration
+      </button>
+      <button class="btn btn-secondary btn-custom" id="bulkUploadBtn">
+        <i class="fas fa-file-import"></i> Bulk Upload
+      </button>
+      <button class="btn btn-success btn-custom" id="templateDownloadBtn">
+        <i class="fas fa-file-download"></i> Download Template
+      </button>
+    </div>
+  </div>
+
+  <!-- Manual Registration -->
+<div id="manualSection" class="card p-4 shadow-sm">
+  <h4 class="mb-4" style="color: var(--teal-700);"><i class="fas fa-user-edit me-2"></i>Student Registration</h4>
+  <form id="manualForm">
+    {% csrf_token %}
+    <div class="row">
+      <div class="col-md-4 mb-3">
+        <input class="form-control" name="first_name" placeholder="First Name" required>
+      </div>
+      <div class="col-md-4 mb-3">
+        <input class="form-control" name="middle_name" placeholder="Middle Name">
+      </div>
+      <div class="col-md-4 mb-3">
+        <input class="form-control" name="last_name" placeholder="Last Name" required>
+      </div>
+
+      <div class="col-md-12 mb-3">
+        <input class="form-control" name="admission_number" placeholder="Admission Number" required>
+      </div>
+
+      <div class="col-md-12 mb-3">
+        <select class="form-select" name="sex" required>
+          <option value="">Select Sex</option>
+          <option value="Male">Male</option>
+          <option value="Female">Female</option>
+        </select>
+      </div>
+
+      <div class="col-md-12 mb-3">
+        <input type="date" class="form-control" name="date_of_birth" placeholder="Date of Birth">
+      </div>
+
+      <div class="col-md-12 mb-3">
+        <input type="text" class="form-control" name="parent_contact" placeholder="Parent Contact">
+      </div>
+
+      <div class="col-md-12 mb-3">
+        <select class="form-select" name="class_group_id" id="classGroupSelect" required>
+          <option value="">Select Class</option>
+          {% for group in class_groups %}
+            <option value="{{ group.id }}">{{ group.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="col-md-12 mb-3">
+        <label>Academic Year</label>
+        <select name="academic_year" id="manualAcademicYear" class="form-select" required></select>
+      </div>
+    </div>
+
+    <button type="submit" class="btn btn-primary btn-custom mt-4">
+      <i class="fas fa-save me-2"></i>Register Student
+    </button>
+  </form>
+</div>
+
+  <!-- Bulk Upload -->
+  <div id="bulkSection" class="card p-4 shadow-sm d-none">
+    <h4 class="mb-4" style="color: var(--teal-700);"><i class="fas fa-users me-2"></i>Bulk Student Upload</h4>
+    <div class="dropzone" id="bulkDropzone">
+      <i class="fas fa-cloud-upload-alt"></i>
+      <p class="dropzone-text" id="dropzoneText">Drag & drop your file here</p>
+      <p class="dropzone-subtext">or click to browse files (CSV or Excel)</p>
+      <div class="file-info d-none" id="fileInfo">
+        <i class="fas fa-file"></i>
+        <span id="fileName"></span>
+      </div>
+    </div>
+    <form id="bulkForm" enctype="multipart/form-data" class="d-none">
+      {% csrf_token %}
+      <input type="file" name="file" id="bulkFileInput" accept=".csv,.xlsx" required>
+    </form>
+    <div class="d-flex justify-content-end mt-3">
+      <button type="submit" form="bulkForm" class="btn btn-success btn-custom" id="uploadBtn" disabled>
+        <i class="fas fa-upload me-2"></i>Upload File
+      </button>
+    </div>
+  </div>
+
+  <!-- Template Download -->
+  <div id="templateSection" class="card p-4 shadow-sm d-none">
+    <h4 class="mb-4" style="color: var(--teal-700);"><i class="fas fa-file-alt me-2"></i>Download Template</h4>
+    <div class="row mb-3">
+      <div class="col-md-6 mb-3">
+        <label>Academic Year</label>
+        <select id="academicYear" class="form-select"></select>
+      </div>
+      <div class="col-md-6 mb-3">
+        <label>Class Group</label>
+        <select id="templateClassGroup" class="form-select">
+          <option value="">Select Class</option>
+          {% for group in class_groups %}
+            <option value="{{ group.id }}">{{ group.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+    <div class="mb-3">
+      <label>Number of Students</label>
+      <input type="number" id="studentCount" class="form-control" placeholder="E.g. 30">
+    </div>
+    <div class="mb-3">
+      <label>Format</label>
+      <select id="fileFormat" class="form-select">
+        <option value="csv">CSV</option>
+        <option value="excel">Excel</option>
+      </select>
+    </div>
+    <button id="downloadBtn" class="btn btn-success btn-custom w-100">
+      <i class="fas fa-download me-2"></i>Download Template
+    </button>
+  </div>
+</div>
+
+<script src="https://code.jquery.com/jquery-3.6.4.min.js"></script>
+<script>
+  function showFlashMessage(message, type = "success") {
+    const container = $("#flash-message-container");
+
+    const icons = {
+      success: `
+        <svg xmlns="http://www.w3.org/2000/svg"
+            width="20" height="20" fill="currentColor"
+            viewBox="0 0 16 16" class="me-2">
+          <path d="M8 0a8 8 0 1 0 0 16A8 8 0 0 0 8 0zm3.707 5.293a1 1 0 0 1 0 1.414l-4.25 4.25a1 1 0 0 1-1.414 0l-2.25-2.25a1 1 0 1 1 1.414-1.414L7 8.586l3.543-3.543a1 1 0 0 1 1.414 0z"/>
+        </svg>`,
+      error: `
+        <svg xmlns="http://www.w3.org/2000/svg"
+            width="20" height="20" fill="white"
+            viewBox="0 0 16 16">
+          <path fill="white"
+                d="M8 0a8 8 0 1 0 0 16A8 8 0 0 0 8 0zm3.354 10.646a.5.5 0 0 1-.708.708L8 8.707l-2.646 2.647a.5.5 0 0 1-.708-.708L7.293 8 4.646 5.354a.5.5 0 1 1 .708-.708L8 7.293l2.646-2.647a.5.5 0 0 1 .708.708L8.707 8l2.647 2.646z"/>
+        </svg>`
+    };
+
+    const icon = icons[type] || icons.success;
+
+    const alert = $(`
+      <div class="custom-flash-message ${type}">
+        ${icon}
+        <span>${message}</span>
+      </div>
+    `);
+
+    container.html(alert);
+
+    setTimeout(() => {
+      alert.addClass("fade-out");
+      setTimeout(() => alert.remove(), 1000);
+    }, 5000);
+  }
+
+  // Section toggling
+  function toggleSection(sectionId) {
+    $("#manualSection, #bulkSection, #templateSection").addClass("d-none");
+    $(sectionId).removeClass("d-none");
+    $(".btn-group .btn").removeClass("active");
+  }
+
+  $("#manualUploadBtn").click(() => {
+    toggleSection("#manualSection");
+    $("#manualUploadBtn").addClass("active");
+  });
+
+  $("#bulkUploadBtn").click(() => {
+    toggleSection("#bulkSection");
+    $("#bulkUploadBtn").addClass("active");
+  });
+
+  $("#templateDownloadBtn").click(() => {
+    toggleSection("#templateSection");
+    $("#templateDownloadBtn").addClass("active");
+  });
+
+  // Load academic years
+  fetch("{% url 'teacher:get_available_terms' %}")
+    .then(res => res.json())
+    .then(data => {
+      const yearSelect = $("#academicYear, #manualAcademicYear");
+      data.academic_years.forEach(year => {
+        const option = $("<option>").val(year).text(year);
+        if (year === data.selected_academic_year) option.prop("selected", true);
+        yearSelect.append(option);
+      });
+    });
+
+  // Manual form submission
+  $("#manualForm").submit(function (e) {
+    e.preventDefault();
+    $.ajax({
+      url: "{% url 'teacher:manual_upload_student' %}",
+      method: "POST",
+      data: $(this).serialize(),
+      headers: { "X-CSRFToken": "{{ csrf_token }}" },
+      success: function (res) {
+        showFlashMessage(res.message, "success");
+        $("#manualForm")[0].reset();
+      },
+      error: function (xhr) {
+        console.log("Manual form error:", xhr.responseJSON);
+        const errors = xhr.responseJSON.errors || {};
+        const messages = Object.values(errors).map(v => `<p>${v}</p>`).join("");
+        showFlashMessage(messages || "Something went wrong", "error");
+      }
+    });
+  });
+
+  // Bulk upload dropzone functionality
+  const dropzone = document.getElementById('bulkDropzone');
+  const fileInput = document.getElementById('bulkFileInput');
+  const dropzoneText = document.getElementById('dropzoneText');
+  const fileInfo = document.getElementById('fileInfo');
+  const fileName = document.getElementById('fileName');
+  const uploadBtn = document.getElementById('uploadBtn');
+
+  // Click handler for dropzone
+  dropzone.addEventListener('click', () => {
+    fileInput.click();
+  });
+
+  // File input change handler
+  fileInput.addEventListener('change', (e) => {
+    if (e.target.files.length) {
+      const file = e.target.files[0];
+      updateFileDisplay(file.name);
+    } else {
+      resetFileDisplay();
+    }
+  });
+
+  // Drag and drop handlers
+  ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+    dropzone.addEventListener(eventName, preventDefaults, false);
+  });
+
+  function preventDefaults(e) {
+    e.preventDefault();
+    e.stopPropagation();
+  }
+
+  ['dragenter', 'dragover'].forEach(eventName => {
+    dropzone.addEventListener(eventName, highlight, false);
+  });
+
+  ['dragleave', 'drop'].forEach(eventName => {
+    dropzone.addEventListener(eventName, unhighlight, false);
+  });
+
+  function highlight() {
+    dropzone.classList.add('dragover');
+  }
+
+  function unhighlight() {
+    dropzone.classList.remove('dragover');
+  }
+
+  dropzone.addEventListener('drop', handleDrop, false);
+
+  function handleDrop(e) {
+    const dt = e.dataTransfer;
+    const files = dt.files;
+    
+    if (files.length) {
+      fileInput.files = files;
+      updateFileDisplay(files[0].name);
+    }
+  }
+
+  function updateFileDisplay(filename) {
+    // Update the display
+    dropzoneText.textContent = "Selected file:";
+    fileInfo.classList.remove('d-none');
+    fileName.textContent = filename;
+    uploadBtn.disabled = false;
+  }
+
+  function resetFileDisplay() {
+    // Restore default display
+    dropzoneText.textContent = "Drag & drop your file here";
+    fileInfo.classList.add('d-none');
+    uploadBtn.disabled = true;
+  }
+
+  // Bulk form submission
+  $("#bulkForm").submit(function (e) {
+    e.preventDefault();
+    const formData = new FormData(this);
+    $.ajax({
+      url: "{% url 'teacher:bulk_upload_students' %}",
+      method: "POST",
+      data: formData,
+      processData: false,
+      contentType: false,
+      headers: { "X-CSRFToken": "{{ csrf_token }}" },
+      success: function (res) {
+        let msg = res.message;
+        if (res.skipped_entries?.length) {
+          msg += "<br><strong>Skipped:</strong><br>" + res.skipped_entries.join("<br>");
+        }
+        showFlashMessage(msg, "success");
+        $("#bulkForm")[0].reset();
+        resetFileDisplay();
+      },
+      error: function (xhr) {
+        console.log("Bulk upload error:", xhr.responseJSON);
+        const errors = xhr.responseJSON.errors || {};
+        const messages = Object.values(errors).map(v => `<p>${v}</p>`).join("");
+        showFlashMessage(messages || "Something went wrong", "error");
+      }
+    });
+  });
+
+  // Download template
+  $("#downloadBtn").click(function () {
+    const year = $("#academicYear").val();
+    const classId = $("#templateClassGroup").val();
+    const format = $("#fileFormat").val();
+    const count = $("#studentCount").val();
+
+    if (!year || !classId || !count) {
+      showFlashMessage("All fields are required.", "error");
+      return;
+    }
+
+    const sanitizedYear = year.replace("/", "-");
+    const url = `/teacher/students/template/${format}/${sanitizedYear}/${classId}/?count=${count}`;
+    window.location.href = url;
+  });
+</script>
+</body>
+</html>

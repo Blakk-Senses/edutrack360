@@ -1,0 +1,1494 @@
+{% load custom_filters %}
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>School Attendance Dashboard</title>
+
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- Feather Icons -->
+  <script src="https://cdn.jsdelivr.net/npm/feather-icons/dist/feather.min.js"></script>
+  <link rel="icon" type="image/png" href="{% static 'edu favicon.png' %}" />
+  <link rel="stylesheet" href="{% static 'css/dashboard.css' %}" />
+
+  <style>
+    :root {
+      --primary: #0d8887;
+      --primary-dark: #086b6a;
+      --primary-light: #e6f4f3;
+      --primary-10: rgba(13, 136, 135, 0.1);
+      --primary-20: rgba(13, 136, 135, 0.2);
+      --primary-30: rgba(13, 136, 135, 0.3);
+
+      --danger-light: #fce8e8;
+      --warning: #ffb347;
+      --success: #4caf50;
+      --neutral: #5a4632;
+      --neutral-light: #f5f3f0;
+      --card-bg: #ffffff;
+      --muted: #6b6b6b;
+      --muted-light: #a0a0a0;
+      --radius: 16px;
+      --radius-sm: 8px;
+      --shadow: 0 8px 30px rgba(0, 0, 0, 0.08);
+      --shadow-sm: 0 4px 12px rgba(0, 0, 0, 0.05);
+      --transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+
+      --teal-50:  #e6f7f5;
+      --teal-100: #ccefee;
+      --teal-200: #99e0db;
+      --teal-300: #66d1c8;
+      --teal-400: #2fbfb1;
+      --teal-500: #1d8a78; /* Primary */
+      --teal-600: #06816d;
+      --teal-700: #0b6051;
+      --teal-800: #083f38;
+      --teal-900: #052922;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+
+    h1, h2, h3, h4 {
+      font-weight: 600;
+      color: var(--neutral);
+    }
+
+    /* Creative Header Styling */
+    .dashboard-header {
+      background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+      color: white;
+      padding: 24px 28px;
+      border-radius: var(--radius);
+      margin-bottom: 24px;
+      box-shadow: var(--shadow);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .dashboard-header::before {
+      content: '';
+      position: absolute;
+      top: -50%;
+      right: -50%;
+      width: 200%;
+      height: 200%;
+      background: radial-gradient(circle, rgba(255,255,255,0.1) 0%, transparent 70%);
+      pointer-events: none;
+    }
+
+    .dashboard-header h1 {
+      font-size: 24px;
+      margin-bottom: 8px;
+      color: white;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .dashboard-header p {
+      opacity: 0.85;
+      font-size: 15px;
+      max-width: 600px;
+    }
+
+    /* Creative Filter Styling */
+    .filters {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      padding: 20px;
+      border-radius: var(--radius);
+      background: var(--card-bg);
+      box-shadow: var(--shadow);
+      margin-bottom: 24px;
+      position: relative;
+      flex-wrap: wrap;
+    }
+
+    .filters-left {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .filters-title {
+      font-weight: 700;
+      color: var(--primary-dark);
+      font-size: 18px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .filter-field {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .filter-label {
+      font-size: 13px;
+      color: var(--muted);
+      font-weight: 500;
+    }
+
+    select {
+      min-width: 160px;
+      padding: 10px 16px;
+      border-radius: 12px;
+      border: 1px solid rgba(0,0,0,0.08);
+      background: #fff;
+      font: inherit;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.04);
+      transition: var(--transition);
+      appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%230d8887' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 12px center;
+      padding-right: 40px;
+      cursor: pointer;
+    }
+
+    select:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px var(--primary-20);
+    }
+
+    select:hover {
+      border-color: var(--primary-30);
+    }
+
+    .loading {
+      position: absolute;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      border-radius: var(--radius);
+      background: rgba(255,255,255,0.8);
+      z-index: 10;
+    }
+
+    .spinner {
+      width: 22px;
+      height: 22px;
+      border: 3px solid rgba(0,0,0,0.12);
+      border-top-color: var(--primary);
+      border-radius: 50%;
+      animation: spin .8s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    /* Scrollable Tables for Smaller Screens */
+    .table-container {
+      overflow-x: auto;
+      margin: 16px 0;
+      border-radius: var(--radius-sm);
+      scrollbar-width: thin;
+      scrollbar-color: var(--primary-light) transparent;
+    }
+
+    .table-container::-webkit-scrollbar {
+      height: 8px;
+    }
+
+    .table-container::-webkit-scrollbar-track {
+      background: transparent;
+      border-radius: 10px;
+    }
+
+    .table-container::-webkit-scrollbar-thumb {
+      background: var(--primary-light);
+      border-radius: 10px;
+    }
+
+    .table-container::-webkit-scrollbar-thumb:hover {
+      background: var(--primary);
+    }
+
+    .attendance-table-container .table-container {
+      margin-top: 16px;
+    }
+
+    /* Responsive adjustments */
+    @media (max-width: 768px) {
+      .filters {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 20px;
+      }
+      
+      .filters-left {
+        width: 100%;
+        justify-content: space-between;
+      }
+      
+      select {
+        width: 100%;
+        min-width: unset;
+      }
+      
+      .table-container {
+        margin-left: -16px;
+        margin-right: -16px;
+        width: calc(100% + 32px);
+      }
+      
+      .table-container table {
+        min-width: 700px;
+      }
+      
+      .table-container th:first-child,
+      .table-container td:first-child {
+        padding-left: 16px;
+      }
+      
+      .table-container th:last-child,
+      .table-container td:last-child {
+        padding-right: 16px;
+      }
+    }
+
+    @media (max-width: 480px) {
+      .filters {
+        padding: 16px;
+      }
+      
+      .filters-title {
+        font-size: 16px;
+      }
+    }
+
+    /* Rest of your CSS (unchanged) */
+    main.grid {
+      display: grid;
+      grid-template-columns: 380px 1fr;
+      gap: 24px;
+    }
+
+    /* Cards */
+    .card {
+      background: var(--card-bg);
+      border-radius: var(--radius);
+      padding: 20px;
+      box-shadow: var(--shadow);
+      transition: var(--transition);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .card:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.12);
+    }
+
+    .card h3 {
+      margin: 0 0 16px 0;
+      color: var(--neutral);
+      font-size: 16px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* Donut card */
+    .donut-card {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      align-items: center;
+      min-height: 380px;
+    }
+
+    .donut-header {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .donut-caption {
+      font-weight: 700;
+      color: var(--neutral);
+      font-size: 15px;
+    }
+
+    .total-population {
+      font-size: 28px;
+      font-weight: 800;
+      color: var(--primary-dark);
+      margin-top: 4px;
+    }
+
+    /* Stats block */
+    .stats-block {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+      min-height: 380px;
+    }
+
+    .stat-small {
+      background: #fff;
+      padding: 16px;
+      border-radius: var(--radius);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      box-shadow: var(--shadow-sm);
+      border-left: 4px solid var(--primary);
+      transition: var(--transition);
+    }
+
+    .stat-small:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
+    }
+
+    .stat-small .label {
+      font-size: 14px;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .stat-small .value {
+      font-size: 24px;
+      font-weight: 800;
+      color: var(--primary-dark);
+      margin: 8px 0;
+    }
+
+    .stat-small .sub {
+      font-size: 13px;
+      color: var(--muted-light);
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    /* Chart containers */
+    .chart-wrap {
+      position: relative;
+      width: 100%;
+      height: 260px;
+      margin: 8px 0;
+    }
+
+    /* Two column sections */
+    .row-two {
+      grid-column: 1 / -1;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+      margin-top: 12px;
+    }
+
+    .row-three {
+      grid-column: 1 / -1;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+      margin-top: 16px;
+    }
+
+    /* Mini cards row */
+    .mini-row {
+      grid-column: 1 / -1;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+      margin-top: 16px;
+    }
+
+    .mini {
+      background: #fff;
+      padding: 16px;
+      border-radius: var(--radius);
+      box-shadow: var(--shadow-sm);
+      font-weight: 700;
+      min-height: 80px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      transition: var(--transition);
+      border-top: 3px solid var(--primary-10);
+    }
+
+    .mini:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.08);
+    }
+
+    .mini .title {
+      font-size: 16px;
+      color: var(--neutral);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    .mini .info {
+      font-size: 14px;
+      color: var(--muted-light);
+    }
+
+    /* Summary table */
+    .summary {
+      grid-column: 1 / -1;
+      margin-top: 20px;
+      padding: 20px;
+    }
+
+    .summary-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+
+    .summary-title {
+      font-size: 17px;
+      font-weight: 600;
+      color: var(--neutral);
+    }
+
+    .summary-subtitle {
+      font-size: 14px;
+      color: var(--muted-light);
+      margin-top: 4px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 12px;
+      font-size: 14px;
+    }
+
+    th {
+      text-align: left;
+      padding: 12px 16px;
+      background: var(--primary-light);
+      color: var(--neutral);
+      font-weight: 600;
+      border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+      position: sticky;
+      top: 0;
+    }
+
+    td {
+      padding: 12px 16px;
+      border-bottom: 1px solid rgba(0, 0, 0, 0.04);
+    }
+
+    tr:hover td {
+      background-color: var(--primary-10);
+    }
+
+    /* Status badges */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-weight: 600;
+      font-size: 12px;
+      white-space: nowrap;
+    }
+
+    .badge-excellent {
+      background: linear-gradient(135deg, #eafcfb, #f6fffa);
+      color: var(--primary-dark);
+      border: 1px solid rgba(13, 136, 135, 0.15);
+    }
+
+    .badge-good {
+      background: linear-gradient(135deg, #fff8e6, #fffdf6);
+      color: var(--warning);
+      border: 1px solid rgba(255, 179, 71, 0.15);
+    }
+
+    .badge-poor {
+      background: linear-gradient(135deg, #ffebee, #fff6f6);
+      color: var(--danger);
+      border: 1px solid rgba(217, 79, 79, 0.15);
+    }
+
+    /* Recent absences list */
+    .recent-list {
+      list-style: none;
+      margin-top: 12px;
+    }
+
+    .recent-item {
+      padding: 12px 0;
+      border-bottom: 1px solid rgba(0, 0, 0, 0.04);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .recent-item:last-child {
+      border-bottom: none;
+    }
+
+    .recent-name {
+      font-weight: 500;
+      color: var(--neutral);
+    }
+
+    .recent-details {
+      display: flex;
+      gap: 12px;
+      color: var(--muted-light);
+      font-size: 13px;
+    }
+
+    .recent-reason {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    /* Utility classes */
+    .text-danger {
+      color: var(--danger);
+    }
+
+    .text-success {
+      color: var(--success);
+    }
+
+    .text-warning {
+      color: var(--warning);
+    }
+
+    .text-muted {
+      color: var(--muted-light);
+      font-size: 13px;
+    }
+
+    .icon-sm {
+      width: 16px;
+      height: 16px;
+      stroke-width: 2.5;
+    }
+
+    .trend-up {
+      color: var(--success);
+      display: inline-flex;
+      align-items: center;
+    }
+
+    .trend-down {
+      color: var(--danger);
+      display: inline-flex;
+      align-items: center;
+    }
+
+    /* Responsive behavior */
+    @media (max-width: 1200px) {
+      main.grid {
+        grid-template-columns: 1fr;
+      }
+      
+      .stats-block {
+        grid-template-columns: repeat(2, 1fr);
+        min-height: auto;
+      }
+      
+      .donut-card {
+        min-height: auto;
+      }
+      
+      .row-two, .row-three {
+        grid-template-columns: 1fr;
+      }
+      
+      .mini-row {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    @media (max-width: 768px) {
+      .stats-block {
+        grid-template-columns: 1fr;
+      }
+      
+      .mini-row {
+        grid-template-columns: 1fr;
+      }
+      
+      .chart-wrap {
+        height: 220px;
+      }
+      
+      .stat-small {
+        min-height: 100px;
+      }
+    }
+
+    @media (max-width: 480px) {
+      body {
+        padding: 12px;
+      }
+      
+      .card, .summary {
+        padding: 16px;
+      }
+      
+      .stat-small .value {
+        font-size: 20px;
+      }
+    }
+
+    /* Animations */
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .animate-in {
+      animation: fadeIn 0.4s ease-out forwards;
+    }
+
+    .delay-1 { animation-delay: 0.1s; }
+    .delay-2 { animation-delay: 0.2s; }
+    .delay-3 { animation-delay: 0.3s; }
+    .delay-4 { animation-delay: 0.4s; }
+    
+    /* Additional styles for the new tables */
+    .attendance-table-container {
+      margin-top: 20px;
+    }
+    
+    .attendance-table-container table {
+      font-size: 13px;
+    }
+    
+    .attendance-table-container th,
+    .attendance-table-container td {
+      padding: 8px 12px;
+    }
+    
+    .compact-table {
+      font-size: 12px;
+    }
+    
+    .compact-table th,
+    .compact-table td {
+      padding: 6px 8px;
+    }
+    
+  </style>
+</head>
+<body>
+  {% include "school/partials/headteacher_sidebar.html" %}
+
+<div class="main-content container">
+
+  <!-- Creative Header -->
+  <header class="dashboard-header animate-in">
+    <h1>
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
+        <circle cx="9" cy="7" r="4"></circle>
+        <path d="M22 21v-2a4 4 0 0 0-3-3.87"></path>
+        <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+      </svg>
+      School Attendance Dashboard
+    </h1>
+  </header>
+
+  <!-- Creative Filter Bar -->
+  <section class="filters animate-in delay-1" aria-label="Filters">
+    <form method="get" action="">
+      <div class="filters-left">
+        <div class="filters-title">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon>
+          </svg>
+          Filter Dashboard Data
+        </div>
+
+        <div class="filter-field">
+          <label for="filterYear" class="filter-label">Academic Year</label>
+          <select id="filterYear" name="academic_year" aria-label="Academic year" onchange="this.form.submit()">
+            {% for y in academic_years %}
+              <option value="{{ y }}" {% if y == selected_academic_year %}selected{% endif %}>{{ y }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="filter-field">
+          <label for="filterTerm" class="filter-label">Term</label>
+          <select id="filterTerm" name="term" aria-label="Term" onchange="this.form.submit()">
+            {% for t in terms %}
+              <option value="{{ t }}" {% if t == selected_term %}selected{% endif %}>{{ t }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+
+      <div class="loading" id="filtersLoading"><div class="spinner"></div></div>
+    </form>
+  </section>
+
+  <!-- MAIN GRID -->
+  <main class="grid" role="main" aria-label="Main dashboard grid">
+
+    <!-- LEFT: Donut card -->
+    <section class="card donut-card animate-in">
+      <div class="donut-header">
+        <h3>
+          <svg class="icon-sm" viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"></circle>
+            <line x1="12" y1="8" x2="12" y2="12"></line>
+            <line x1="12" y1="16" x2="12.01" y2="16"></line>
+          </svg>
+          Population Statistics
+        </h3>
+        <div class="text-muted" id="donutUpdated">Updated today</div>
+      </div>
+      <div class="chart-wrap">
+        <canvas id="popDonut" aria-label="Population donut chart"></canvas>
+      </div>
+      <div class="donut-caption">Total School Population</div>
+      <div class="total-population" id="totalPopulation">0</div>
+    </section>
+
+    <!-- RIGHT: Stats block -->
+    <section class="stats-block">
+      <div class="stat-small animate-in delay-1" id="stat-attRate">
+        <div class="label">Attendance Rate</div>
+        <div class="value" id="statAttendanceRate">0%</div>
+        <div class="sub" id="statAttendanceSub"></div>
+      </div>
+
+      <div class="stat-small animate-in delay-2" id="stat-totalAtt">
+        <div class="label">Total Attendance</div>
+        <div class="value" id="statTotalAttendance">0</div>
+        <div class="sub" id="statTotalSub"></div>
+      </div>
+
+      <div class="stat-small animate-in delay-3" id="stat-present">
+        <div class="label">Present Today</div>
+        <div class="value" id="statPresentToday">0</div>
+        <div class="sub" id="statPresentSub"></div>
+      </div>
+
+      <div class="stat-small animate-in delay-1" id="stat-absent">
+        <div class="label">Absent Today</div>
+        <div class="value text-danger" id="statAbsentToday">0</div>
+        <div class="sub" id="statAbsentSub"></div>
+      </div>
+
+      <div class="stat-small animate-in delay-2" id="stat-punctuality">
+        <div class="label">Teacher Punctuality</div>
+        <div class="value" id="statPunctuality">0%</div>
+        <div class="sub" id="statPunctualitySub"></div>
+      </div>
+
+      <div class="stat-small animate-in delay-3" id="stat-registered">
+        <div class="label">Student Regularity</div>
+        <div class="value" id="statStudentRegularity">0%</div>
+        <div class="sub" id="statStudentRegularitySub"></div>
+      </div>
+    </section>
+
+    <!-- Middle section: Teacher and Student stacked bar charts -->
+    <section class="row-two">
+      <div class="card animate-in delay-1" aria-label="Termly teacher attendance">
+        <h3>Termly Teacher Attendance</h3>
+        <div class="chart-wrap"><canvas id="teacherStack"></canvas></div>
+
+        <div class="attendance-table-container">
+          <div class="summary-header">
+            <div>
+              <div class="summary-title" id="teacherTableTitle">Teacher Attendance Summary</div>
+              <div class="summary-subtitle">Snapshot of teacher attendance performance</div>
+            </div>
+          </div>
+
+          <div class="table-container">
+            <table aria-describedby="Teacher attendance table" class="compact-table">
+              <thead>
+                <tr>
+                  <th>Teacher</th>
+                  <th>Department</th>
+                  <th>Days Present</th>
+                  <th>Days Absent</th>
+                  <th>Attendance Rate</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="teacherSummaryBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="card animate-in delay-2" aria-label="Termly student attendance">
+        <h3>Termly Student Attendance</h3>
+        <div class="chart-wrap"><canvas id="studentStack"></canvas></div>
+        
+
+        <div class="attendance-table-container">
+          <div class="summary-header">
+            <div>
+              <div class="summary-title" id="weeklyTableTitle">Class Attendance Summary</div>
+              <div class="summary-subtitle">Attendance percentages by academic week</div>
+            </div>
+          </div>
+
+          <div class="table-container">
+            <table aria-describedby="Weekly class attendance table" class="compact-table">
+              <thead id="weeklyAttendanceTableHeader">
+                <!-- Headers generated dynamically -->
+              </thead>
+              <tbody id="weeklyAttendanceBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Lower charts / lists -->
+    <section class="row-three">
+      <div class="card animate-in delay-1" aria-label="Teacher punctuality">
+        <h3>Teacher Punctuality</h3>
+        <div class="chart-wrap"><canvas id="punctuality"></canvas></div>
+      </div>
+
+      <div class="card animate-in delay-2" aria-label="Recent absences">
+        <h3>Recent Absences</h3>
+        <div class="text-muted">Latest 10 records</div>
+        <ul class="recent-list" id="recentList"></ul>
+      </div>
+    </section>
+
+    <!-- Mini row -->
+    <section class="mini-row">
+      <div class="mini animate-in delay-1">
+        <div class="title">Events</div>
+        <div class="info" id="miniEvents">0 · Next: </div>
+      </div>
+
+      <div class="mini animate-in delay-2">
+        <div class="title">Holidays</div>
+        <div class="info" id="miniHolidays">0 · Next: </div>
+      </div>
+
+      <div class="mini animate-in delay-3">
+        <div class="title">Pending Reports</div>
+        <div class="info" id="miniPending">0 to be reviewed</div>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<script>
+  feather.replace();
+
+  // Backend data variables
+  const population = {
+    maleStudents: {{ donut_data.male_students|default:0 }},
+    femaleStudents: {{ donut_data.female_students|default:0 }},
+    maleTeachers: {{ donut_data.male_teachers|default:0 }},
+    femaleTeachers: {{ donut_data.female_teachers|default:0 }}
+  };
+
+  const teachers = [
+    {% for e in teacher_attendance_counts %}
+      {
+        name: "{{ e.teacher__user__first_name|escapejs }} {{ e.teacher__user__last_name|escapejs }}",
+        present: {{ e.present_days|default:0 }},
+        absent: {{ e.absent_days|default:0 }}
+      }{% if not forloop.last %},{% endif %}
+    {% endfor %}
+  ];
+
+  const terminalTeachers = [
+    {% for t in terminal_teacher_attendance %}
+      {
+        name: "{{ t.name|escapejs }}",
+        present_days: {{ t.present_days|default:0 }},
+        absent_days: {{ t.absent_days|default:0 }},
+        attendance_rate: {{ t.attendance_rate|default:0 }},
+        status: "{{ t.status|escapejs }}"
+      }{% if not forloop.last %},{% endif %}
+    {% endfor %}
+  ];
+
+  const studentAttendanceData = [
+    {% for s in student_attendance_chart %}
+      {
+        className: "{{ s.class|escapejs }}",
+        present: {{ s.present|default:0 }},
+        absent: {{ s.absent|default:0 }}
+      }{% if not forloop.last %},{% endif %}
+    {% endfor %}
+  ];
+
+  const weeklyAttendanceTable = [
+    {% for row in weekly_attendance_table %}
+      {
+        week: "{{ row.week|escapejs }}",
+        {% for key, value in row.items %}
+          {% if key != 'week' %}
+            "{{ key }}": {{ value }},
+          {% endif %}
+        {% endfor %}
+      }{% if not forloop.last %},{% endif %}
+    {% endfor %}
+  ];
+
+  const teacherPunctualityData = [
+    {% for b in teacher_punctuality_chart %}
+      {
+        bucket: "{{ b.bucket }}",
+        male_pct: {{ b.male_pct }},
+        female_pct: {{ b.female_pct }}
+      }{% if not forloop.last %},{% endif %}
+    {% endfor %}
+  ];
+
+  const recentAbsences = [
+    {% for r in recent_absences|slice:":10" %}
+      {
+        first_name: "{{ r.student__first_name|default:''|escapejs }}",
+        last_name: "{{ r.student__last_name|default:''|escapejs }}",
+        class_name: "{{ r.class_id__name|default:''|escapejs }}",
+        absent_count: {{ r.absent_count|default:0 }}
+      }{% if not forloop.last %},{% endif %}
+    {% endfor %}
+  ];
+
+  const attendanceCards = {
+    total_days: {{ attendance_cards.total_days|default:0 }},
+    holidays: {{ attendance_cards.holidays|default:0 }},
+    events: {{ attendance_cards.events|default:0 }},
+    weekly_attendance_total: {{ attendance_cards.weekly_attendance_total|default:0 }},
+    present_today: {{ attendance_cards.present_today|default:0 }},
+    absent_today: {{ attendance_cards.absent_today|default:0 }},
+    clock_in_rate: {{ attendance_cards.clock_in_rate|default:0 }},
+    punctuality_rate: {{ attendance_cards.punctuality_rate|default:0 }}
+  };
+
+  const student_regularity = {{ student_regularity|default:0 }};
+  const school_attendance_rate = {{ school_attendance_rate|default:0 }};
+  const pendingApprovals = {{ pending_approvals|default:0 }};
+
+  const nextEvent = {% if next_event %}{ name: "{{ next_event.name|escapejs }}", date: "{{ next_event.date }}", description: "{{ next_event.description|default:''|escapejs }}" }{% else %}null{% endif %};
+  const nextHoliday = {% if next_holiday %}{ name: "{{ next_holiday.name|escapejs }}", date: "{{ next_holiday.date }}", description: "{{ next_holiday.description|default:''|escapejs }}" }{% else %}null{% endif %};
+
+  // Academic weeks from term configuration
+  const academicWeeks = [
+    {% for week in academic_weeks %}
+      {
+        number: {{ week.number }},
+        start: "{{ week.start|date:'Y-m-d' }}",
+        end: "{{ week.end|date:'Y-m-d' }}",
+        label: "{{ week.label|escapejs }}"
+      }{% if not forloop.last %},{% endif %}
+    {% endfor %}
+  ];
+
+  // Calculate teacher attendance percentages for stacked bar chart
+  const teacherLabels = teachers.map(t => t.name);
+  const teacherPresentPct = teachers.map(t => {
+    const total = t.present + t.absent;
+    return total ? Math.round((t.present / total) * 100) : 0;
+  });
+  const teacherAbsentPct = teachers.map(t => {
+    const total = t.present + t.absent;
+    return total ? Math.round((t.absent / total) * 100) : 0;
+  });
+
+  // Calculate student attendance percentages per class for stacked bar chart
+  const studentLabels = studentAttendanceData.map(c => c.className);
+  const studentPresentPct = studentAttendanceData.map(c => {
+    const total = c.present + c.absent;
+    return total ? Math.round((c.present / total) * 100) : 0;
+  });
+  const studentAbsentPct = studentAttendanceData.map(c => {
+    const total = c.present + c.absent;
+    return total ? Math.round((c.absent / total) * 100) : 0;
+  });
+
+  // Build or update Donut chart
+  let donutChart;
+  function buildOrUpdateDonut() {
+    const ctx = document.getElementById('popDonut').getContext('2d');
+    const data = [population.maleStudents, population.femaleStudents, population.maleTeachers, population.femaleTeachers];
+    if (donutChart) {
+      donutChart.data.datasets[0].data = data;
+      donutChart.update();
+      return;
+    }
+    donutChart = new Chart(ctx, {
+      type: 'doughnut',
+      data: {
+        labels: ['Male Students','Female Students','Male Teachers','Female Teachers'],
+        datasets: [{ data, backgroundColor: ['#0d8887','#8fdcd8','#ffb347','#d94f4f'], borderWidth:0, borderRadius:4 }]
+      },
+      options: { responsive: true, maintainAspectRatio: false, cutout: '72%', plugins: { legend: { position: 'bottom' } } }
+    });
+  }
+
+  // Build or update Teacher stacked bar chart
+  let teacherChart;
+  function buildOrUpdateTeacherChart() {
+    const ctx = document.getElementById('teacherStack').getContext('2d');
+    if (teacherChart) {
+      teacherChart.data.labels = teacherLabels;
+      teacherChart.data.datasets[0].data = teacherPresentPct;
+      teacherChart.data.datasets[1].data = teacherAbsentPct;
+      teacherChart.update();
+      return;
+    }
+    teacherChart = new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels: teacherLabels,
+        datasets: [
+          { label: 'Present %', data: teacherPresentPct, backgroundColor: '#0d8887', borderRadius: 4 },
+          { label: 'Absent %', data: teacherAbsentPct, backgroundColor: '#d94f4f', borderRadius: 4 }
+        ]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        scales: {
+          x: { stacked: true, grid: { display: false } },
+          y: { stacked: true, beginAtZero: true, max: 100, grid: { drawBorder: false } }
+        },
+        plugins: { legend: { position: 'top' } }
+      }
+    });
+  }
+
+  // Build or update Student stacked bar chart
+  let studentChart;
+  function buildOrUpdateStudentChart() {
+    const ctx = document.getElementById('studentStack').getContext('2d');
+    if (studentChart) {
+      studentChart.data.labels = studentLabels;
+      studentChart.data.datasets[0].data = studentPresentPct;
+      studentChart.data.datasets[1].data = studentAbsentPct;
+      studentChart.update();
+      return;
+    }
+    studentChart = new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels: studentLabels,
+        datasets: [
+          { label: 'Present %', data: studentPresentPct, backgroundColor: '#0d8887', borderRadius: 4 },
+          { label: 'Absent %', data: studentAbsentPct, backgroundColor: '#d94f4f', borderRadius: 4 }
+        ]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        scales: {
+          x: { stacked: true, grid: { display: false } },
+          y: { stacked: true, beginAtZero: true, max: 100, grid: { drawBorder: false } }
+        },
+        plugins: { legend: { position: 'top' } }
+      }
+    });
+  }
+
+  // Build or update Teacher Punctuality clustered bar chart
+  let punctualityChart;
+  function buildOrUpdatePunctualityChart() {
+    const ctx = document.getElementById('punctuality').getContext('2d');
+    const labels = teacherPunctualityData.map(d => d.bucket);
+    const maleData = teacherPunctualityData.map(d => d.male_pct);
+    const femaleData = teacherPunctualityData.map(d => d.female_pct);
+
+    if (punctualityChart) {
+      punctualityChart.data.labels = labels;
+      punctualityChart.data.datasets[0].data = maleData;
+      punctualityChart.data.datasets[1].data = femaleData;
+      punctualityChart.update();
+      return;
+    }
+
+    punctualityChart = new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels: labels,
+        datasets: [
+          {
+            label: 'Male',
+            data: maleData,
+            backgroundColor: '#0d8887',
+            borderRadius: 4
+          },
+          {
+            label: 'Female',
+            data: femaleData,
+            backgroundColor: '#d94f4f',
+            borderRadius: 4
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+          x: {
+            stacked: false,
+            grid: { display: false }
+          },
+          y: {
+            beginAtZero: true,
+            max: 100,
+            stacked: false,
+            grid: { drawBorder: false }
+          }
+        },
+        plugins: {
+          legend: { position: 'top' }
+        }
+      }
+    });
+  }
+
+  // Set small stats in DOM
+  function setStats() {
+    document.getElementById('totalPopulation').textContent = (population.maleStudents + population.femaleStudents + population.maleTeachers + population.femaleTeachers) || 0;
+    document.getElementById('statAttendanceRate').textContent = (school_attendance_rate) + '%';
+    document.getElementById('statTotalAttendance').textContent = (attendanceCards.weekly_attendance_total || 0);
+    document.getElementById('statTotalSub').textContent = `{{ selected_term }} • {{ selected_academic_year }}`;
+    document.getElementById('statPresentToday').textContent = attendanceCards.present_today || 0;
+    document.getElementById('statAbsentToday').textContent = attendanceCards.absent_today || 0;
+    document.getElementById('statPunctuality').textContent = (attendanceCards.punctuality_rate || 0) + '%';
+    document.getElementById('statPunctualitySub').textContent = `Clock-ins: ${(attendanceCards.clock_in_rate || 0)}%`;
+    document.getElementById('statStudentRegularity').textContent = (student_regularity || 0) + '%';
+
+    // mini cards with description included
+    document.getElementById('miniEvents').textContent = `Up Next: ${ nextEvent ? nextEvent.name + ' ('+ nextEvent.date +') - ' + nextEvent.description : '-' }`;
+    document.getElementById('miniHolidays').textContent = `Up Next: ${ nextHoliday ? nextHoliday.name + ' ('+ nextHoliday.date +') - ' + nextHoliday.description : '-' }`;
+    document.getElementById('miniPending').textContent = `${pendingApprovals || 0} to be reviewed`;
+
+    document.getElementById('donutUpdated').textContent = `Updated: ${new Date().toLocaleString()}`;
+  }
+
+  // Populate Recent Absences list (up to 10)
+  function populateRecentAbsences() {
+    const recentList = document.getElementById('recentList');
+    recentList.innerHTML = '';
+    recentAbsences.slice(0,10).forEach(r => {
+      const li = document.createElement('li');
+      li.className = 'recent-item';
+      const name = (r.first_name || '') + ' ' + (r.last_name || '');
+      li.innerHTML = `
+        <div class="recent-name">${name.trim() || r.class_name || 'Unknown'}</div>
+        <div class="recent-details">
+          <div>${r.class_name || '-'}</div>
+          <div>${r.absent_count || 0} absences</div>
+        </div>
+      `;
+      recentList.appendChild(li);
+    });
+  }
+
+  // Populate Teacher Attendance Summary Table
+  function populateTeacherTable() {
+    const tbody = document.getElementById('teacherSummaryBody');
+    tbody.innerHTML = '';
+
+    const rows = (terminalTeachers && terminalTeachers.length) ? terminalTeachers : teachers.map(t => ({
+      name: t.name,
+      present_days: t.present,
+      absent_days: t.absent,
+      attendance_rate: Math.round((t.present / (t.present + t.absent || 1)) * 100),
+      status: (function(rate){
+        if (rate >= 95) return 'Excellent';
+        if (rate >= 90) return 'Very Good';
+        if (rate >= 85) return 'Good';
+        if (rate >= 75) return 'Satisfactory';
+        return 'Bad';
+      })( Math.round((t.present / (t.present + t.absent || 1)) * 100) )
+    }));
+
+    rows.forEach(r => {
+      const tr = document.createElement('tr');
+      const cls = r.status === 'Excellent' ? 'badge-excellent' :
+                  r.status === 'Very Good' ? 'badge-good' :
+                  r.status === 'Good' ? 'badge-good' :
+                  r.status === 'Satisfactory' ? 'badge-good' : 'badge-poor';
+      tr.innerHTML = `
+        <td><strong>${r.name}</strong></td>
+        <td>${r.department || '-'}</td>
+        <td>${r.present_days || 0}</td>
+        <td>${r.absent_days || 0}</td>
+        <td>${(r.attendance_rate || 0).toFixed ? (r.attendance_rate.toFixed(1) + '%') : (r.attendance_rate + '%')}</td>
+        <td><span class="badge ${cls}">${r.status}</span></td>
+      `;
+      tbody.appendChild(tr);
+    });
+  }
+
+  // Build Weekly Attendance Table Header dynamically
+  function buildWeeklyAttendanceTableHeader() {
+    const thead = document.getElementById('weeklyAttendanceTableHeader');
+    thead.innerHTML = '';
+    
+    if (weeklyAttendanceTable.length === 0) {
+      const headerRow = document.createElement('tr');
+      headerRow.innerHTML = `<th colspan="100%" style="text-align: center; padding: 20px; color: #666;">No attendance data available yet</th>`;
+      thead.appendChild(headerRow);
+      return;
+    }
+    
+    const firstRow = weeklyAttendanceTable[0];
+    const columns = Object.keys(firstRow).filter(key => key !== 'week');
+
+    const headerRow = document.createElement('tr');
+    headerRow.innerHTML = `<th>Academic Week</th>`;
+    columns.forEach(cls => {
+      headerRow.innerHTML += `<th>${cls}</th>`;
+    });
+    thead.appendChild(headerRow);
+  }
+
+  // Populate Weekly Attendance Table Body with proper academic week labels
+  function populateWeeklyAttendanceTable() {
+    const tbody = document.getElementById('weeklyAttendanceBody');
+    tbody.innerHTML = '';
+    
+    if (weeklyAttendanceTable.length === 0) {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td colspan="100%" style="text-align: center; padding: 20px; color: #666;">No attendance data available for this term yet</td>`;
+      tbody.appendChild(tr);
+      return;
+    }
+
+    const columns = Object.keys(weeklyAttendanceTable[0]).filter(key => key !== 'week');
+    
+    weeklyAttendanceTable.forEach((row, index) => {
+      const tr = document.createElement('tr');
+      
+      // Use the academic week label if available, otherwise fall back to simple numbering
+      const weekLabel = academicWeeks[index] ? academicWeeks[index].label : `Week ${index + 1}`;
+      
+      tr.innerHTML = `<td>${weekLabel}</td>`;
+      columns.forEach(cls => {
+        const val = row[cls];
+        // Handle both percentage values and raw numbers
+        if (typeof val === 'number') {
+          // If it's likely a percentage (between 0 and 100), format accordingly
+          tr.innerHTML += `<td>${val >= 0 && val <= 100 ? val.toFixed(1) + '%' : val}</td>`;
+        } else {
+          tr.innerHTML += `<td>${val || '0.0%'}</td>`;
+        }
+      });
+      tbody.appendChild(tr);
+    });
+  }
+
+  // Map the backend weekly data to the actual academic weeks
+  function mapWeeklyDataToAcademicWeeks(weeklyData) {
+    const mappedData = [];
+    
+    academicWeeks.forEach((academicWeek, index) => {
+      const weekData = weeklyData[index] || {};
+      const mappedWeek = {
+        week: academicWeek.label,
+        ...weekData
+      };
+      mappedData.push(mappedWeek);
+    });
+    
+    return mappedData;
+  }
+
+  // Initial Render function
+  function initialRender() {
+    buildOrUpdateDonut();
+    buildOrUpdateTeacherChart();
+    buildOrUpdateStudentChart();
+    buildOrUpdatePunctualityChart();
+    setStats();
+    populateRecentAbsences();
+    populateTeacherTable();
+    buildWeeklyAttendanceTableHeader();
+    populateWeeklyAttendanceTable();
+  }
+
+  initialRender();
+
+  // Filter change handling with debounce and JSON fetch
+  const yearSel = document.getElementById('filterYear');
+  const termSel = document.getElementById('filterTerm');
+  const loadingEl = document.getElementById('filtersLoading');
+  let debounceId = null;
+
+  function setLoading(on){ loadingEl.style.display = on ? 'flex' : 'none'; }
+
+  async function fetchDashboardData(year, term) {
+    const url = new URL(window.location.href);
+    url.searchParams.set('academic_year', year);
+    url.searchParams.set('term', term);
+    url.searchParams.set('format', 'json');
+
+    const res = await fetch(url.toString(), {
+      headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+      credentials: 'same-origin'
+    });
+    if (!res.ok) throw new Error('Failed to load dashboard JSON: ' + res.status);
+    return await res.json();
+  }
+
+  async function applyFiltersDebounced() {
+    clearTimeout(debounceId);
+    debounceId = setTimeout(async () => {
+      setLoading(true);
+      try {
+        const year = yearSel.value;
+        const term = termSel.value;
+        const data = await fetchDashboardData(year, term);
+
+        if (data.donut_data) {
+          population.maleStudents = data.donut_data.male_students || 0;
+          population.femaleStudents = data.donut_data.female_students || 0;
+          population.maleTeachers = data.donut_data.male_teachers || 0;
+          population.femaleTeachers = data.donut_data.female_teachers || 0;
+        }
+        if (Array.isArray(data.teacher_attendance_counts)) {
+          teachers.length = 0;
+          data.teacher_attendance_counts.forEach(e => {
+            teachers.push({ name: (e.teacher__user__first_name || '') + ' ' + (e.teacher__user__last_name || ''), present: e.present_days || 0, absent: e.absent_days || 0 });
+          });
+        }
+        if (Array.isArray(data.terminal_teacher_attendance)) {
+          terminalTeachers.length = 0;
+          data.terminal_teacher_attendance.forEach(t => terminalTeachers.push(t));
+        }
+        if (Array.isArray(data.student_attendance_chart)) {
+          studentAttendanceData.length = 0;
+          data.student_attendance_chart.forEach(c => studentAttendanceData.push(c));
+        }
+        if (Array.isArray(data.weekly_attendance_table)) {
+          weeklyAttendanceTable.length = 0;
+          
+          // Map the backend weekly data to academic weeks
+          const mappedWeeklyData = mapWeeklyDataToAcademicWeeks(data.weekly_attendance_table);
+          mappedWeeklyData.forEach(w => weeklyAttendanceTable.push(w));
+        }
+        if (Array.isArray(data.teacher_punctuality_chart)) {
+          teacherPunctualityData.length = 0;
+          data.teacher_punctuality_chart.forEach(p => teacherPunctualityData.push(p));
+        }
+        if (Array.isArray(data.recent_absences)) {
+          recentAbsences.length = 0;
+          data.recent_absences.slice(0,10).forEach(r => recentAbsences.push(r));
+        }
+        if (data.attendance_cards) {
+          attendanceCards.holidays = data.attendance_cards.holidays || 0;
+          attendanceCards.events = data.attendance_cards.events || 0;
+          attendanceCards.weekly_attendance_total = data.attendance_cards.weekly_attendance_total || 0;
+          attendanceCards.present_today = data.attendance_cards.present_today || 0;
+          attendanceCards.absent_today = data.attendance_cards.absent_today || 0;
+          attendanceCards.clock_in_rate = data.attendance_cards.clock_in_rate || 0;
+          attendanceCards.punctuality_rate = data.attendance_cards.punctuality_rate || 0;
+        }
+        if (typeof data.student_regularity !== 'undefined') {
+          window.student_regularity = data.student_regularity;
+        }
+        if (typeof data.school_attendance_rate !== 'undefined') {
+          window.school_attendance_rate = data.school_attendance_rate;
+        }
+        if (data.next_event) window.nextEvent = data.next_event;
+        if (data.next_holiday) window.nextHoliday = data.next_holiday;
+        if (typeof data.pending_approvals !== 'undefined') window.pendingApprovals = data.pending_approvals;
+        
+        // Update academic weeks if available
+        if (Array.isArray(data.academic_weeks)) {
+          academicWeeks.length = 0;
+          data.academic_weeks.forEach(w => academicWeeks.push(w));
+        }
+
+        // Update URL params
+        const newUrl = new URL(window.location.href);
+        newUrl.searchParams.set('academic_year', yearSel.value);
+        newUrl.searchParams.set('term', termSel.value);
+        history.pushState(null, '', newUrl.toString());
+
+        // Recalculate percentages and labels for charts
+        teacherLabels.length = 0;
+        teacherPresentPct.length = 0;
+        teacherAbsentPct.length = 0;
+        teachers.forEach(t => {
+          teacherLabels.push(t.name);
+          const total = t.present + t.absent;
+          teacherPresentPct.push(total ? Math.round((t.present / total) * 100) : 0);
+          teacherAbsentPct.push(total ? Math.round((t.absent / total) * 100) : 0);
+        });
+
+        studentLabels.length = 0;
+        studentPresentPct.length = 0;
+        studentAbsentPct.length = 0;
+        studentAttendanceData.forEach(c => {
+          studentLabels.push(c.className);
+          const total = c.present + c.absent;
+          studentPresentPct.push(total ? Math.round((c.present / total) * 100) : 0);
+          studentAbsentPct.push(total ? Math.round((c.absent / total) * 100) : 0);
+        });
+
+        // Re-render all
+        buildOrUpdateDonut();
+        buildOrUpdateTeacherChart();
+        buildOrUpdateStudentChart();
+        buildOrUpdatePunctualityChart();
+        setStats();
+        populateRecentAbsences();
+        populateTeacherTable();
+        buildWeeklyAttendanceTableHeader();
+        populateWeeklyAttendanceTable();
+
+      } catch (err) {
+        console.error(err);
+      } finally {
+        setLoading(false);
+      }
+    }, 220);
+  }
+
+  yearSel.addEventListener('change', applyFiltersDebounced);
+  termSel.addEventListener('change', applyFiltersDebounced);
+
+  window.addEventListener('popstate', () => {
+    const p = new URL(window.location.href);
+    const ay = p.searchParams.get('academic_year');
+    const t = p.searchParams.get('term');
+    if (ay) yearSel.value = ay;
+    if (t) termSel.value = t;
+    applyFiltersDebounced();
+  });
+
+</script>
+
+</body>
+</html>

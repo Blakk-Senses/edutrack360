@@ -5,19 +5,17 @@ import csv
 import json
 import logging
 from collections import defaultdict
+from datetime import time, datetime, timedelta
 
 # --- Django Core ---
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import render, redirect, get_object_or_404
-from django.db.models import Count, F, Q, Max
+from django.db.models import Count, F, Q, Max, Avg
 from django.utils import timezone
-from django.utils.timezone import now
-from datetime import time
+from django.utils.timezone import now, localdate, localtime
 from django.utils.text import slugify
-from django.utils.timezone import localtime
 from django.core.files.storage import default_storage
-from django.core.validators import validate_email
-from django.core.validators import RegexValidator
+from django.core.validators import validate_email, RegexValidator
 from django.core.exceptions import ValidationError
 from django.contrib.auth.hashers import make_password
 from django.core.paginator import Paginator
@@ -25,14 +23,20 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required, user_passes_test
+from django.contrib import messages
+from django.db import IntegrityError
 
 # --- Third-party Libraries ---
 import pandas as pd
-from openpyxl import Workbook
 import matplotlib
-
+matplotlib.use("Agg")  # set backend before pyplot
 import matplotlib.pyplot as plt
 from matplotlib.backends.backend_agg import FigureCanvasAgg as FigureCanvas
+
+from openpyxl import Workbook
+from openpyxl.worksheet.datavalidation import DataValidation
+from openpyxl.styles import Font, PatternFill, Alignment
+from openpyxl.utils import get_column_letter
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import getSampleStyleSheet
@@ -40,22 +44,19 @@ from reportlab.platypus import (
     SimpleDocTemplate, Paragraph, Table, TableStyle, Spacer, Image
 )
 
-# --- Django Channels ---
-from asgiref.sync import async_to_sync
-from channels.layers import get_channel_layer
-
 # --- Internal Imports ---
 from core.models import (
     Department, Subject, Result, Teacher, ClassTeacher, SubjectTeacher,
-    ClassGroup, StudentMark, Notification, TeacherAttendance
+    ClassGroup, StudentMark, Notification, TeacherAttendance, StudentAttendance,
+    Student, TermConfig, Holiday, Event
 )
-from core.forms import TeacherRegistrationForm
 
-
+# --- Logging ---
 logger = logging.getLogger(__name__)
 
-matplotlib.use("Agg")
+# --- User Model ---
 User = get_user_model()
+
 
 
 @csrf_exempt
@@ -184,6 +185,7 @@ def remove_teacher_from_subject(request, teacher_id, subject_id):
     return JsonResponse({"error": "Invalid request method"}, status=400)
 
 
+#----------------------- API ENDPOINTS -----------------------------------
 @login_required
 def get_classes_by_teacher_and_subject(request):
     teacher_id = request.GET.get("teacher_id")
@@ -214,8 +216,6 @@ def get_subjects_by_teacher(request, teacher_id):  # <-- changed
     return JsonResponse([{"id": s.id, "name": s.name} for s in subjects], safe=False)  # <-- changed to list directly
 
 
-
-
 @login_required
 def get_subjects_by_department(request):
     """Fetch subjects based on the selected department, ensuring it belongs to the user's school."""
@@ -238,8 +238,6 @@ def get_subjects_by_department(request):
         return JsonResponse({"error": "Invalid department selection"}, status=400)
 
 
-#----------------------------------------------------
-
 @login_required
 def get_departments(request):
     """Fetch departments belonging to the logged-in user's school."""
@@ -249,7 +247,6 @@ def get_departments(request):
     school = request.user.school
     departments = Department.objects.filter(school=school).values("id", "name")
     return JsonResponse({"departments": list(departments)})
-
 
 
 @login_required
@@ -264,8 +261,121 @@ def get_teachers(request):
     return JsonResponse({"teachers": list(teachers)})
 
 
+@login_required
+def get_classes_by_department(request):
+    """Fetch classes based on department, ensuring it belongs to the user's school."""
+    department_id = request.GET.get("department_id")
+    user_school = request.user.school
+
+    if not department_id:
+        return JsonResponse({"error": "Department ID is required"}, status=400)
+
+    try:
+        # ✅ Ensure department is actually linked to the user's school
+        department = Department.objects.get(id=department_id, schools=user_school)
+
+        # ✅ Restrict classes to this department AND the current user's school
+        classes = ClassGroup.objects.filter(
+            department=department,
+            school=user_school
+        ).values("id", "name")
+
+        return JsonResponse({"classes": list(classes)})
+    except Department.DoesNotExist:
+        return JsonResponse({"error": "Invalid department selection"}, status=400)
+
+
+@login_required
+def get_teacher_classes(request):
+    teacher_id = request.GET.get('teacher_id')
+    user_school = request.user.school
+
+    if not teacher_id or not user_school:
+        return JsonResponse({'error': 'Missing teacher or school info'}, status=400)
+
+    teacher = get_object_or_404(Teacher, id=teacher_id, school=user_school)
+
+    # Get all class assignments for the teacher
+    class_teachers = ClassTeacher.objects.select_related('assigned_class').filter(teacher=teacher)
+
+    classes = [
+        {
+            'id': ct.assigned_class.id,
+            'name': ct.assigned_class.name
+        } for ct in class_teachers
+    ]
+
+    return JsonResponse({'classes': classes})
+
+
+def get_smart_term(default_year=None):
+    """
+    Returns the term and academic year based on today.
+    - If today falls within a term → return that term
+    - Else → return the last past term
+    - If no past term exists → return Term 1 of default/current year
+    """
+    today = localdate()
+
+    # Determine base academic year
+    base_year = default_year or today.year
+    academic_year_str = f"{base_year}/{base_year + 1}"
+
+    # Check if today falls within a term
+    current_term = TermConfig.objects.filter(
+        start_date__lte=today, end_date__gte=today
+    ).order_by("start_date").first()
+
+    if current_term:
+        return current_term.term, current_term.academic_year
+
+    # Fallback to last past term
+    last_term = TermConfig.objects.filter(end_date__lt=today).order_by("-end_date").first()
+    if last_term:
+        return last_term.term, last_term.academic_year
+
+    # No past term exists, fallback to first term of default/current year
+    return "Term 1", academic_year_str
+
+
+@login_required
+def get_available_terms(request):
+    """Returns available academic terms and years in an object format with 'id' and 'name'."""
+    
+    academic_year_str = request.GET.get("academic_year", "2024/2025")  # Default to current year format
+    if "/" in academic_year_str:
+        try:
+            base_year = int(academic_year_str.split("/")[0])  # Extract base year (e.g., 2024)
+        except ValueError:
+            return JsonResponse({"error": "Invalid academic year format"}, status=400)
+    else:
+        try:
+            base_year = int(academic_year_str)  # Fallback if single year is provided
+            academic_year_str = f"{base_year}/{base_year + 1}"
+        except ValueError:
+            return JsonResponse({"error": "Invalid academic year format"}, status=400)
+
+    academic_years = [{"id": year, "name": f"{year}/{year+1}"} for year in range(2020, 2050)]
+    terms = [{"id": i + 1, "name": term} for i, term in enumerate(["Term 1", "Term 2", "Term 3"])]
+
+    return JsonResponse({"terms": terms, "academic_years": academic_years, "selected_academic_year": academic_year_str})
+
+
+
+
+@login_required
+def get_departments(request):
+    """Fetch departments belonging to the logged-in user's school."""
+    if not hasattr(request.user, "school") or request.user.school is None:
+        return JsonResponse({"error": "User has no associated school."}, status=400)
+    
+    school = request.user.school
+    departments = Department.objects.filter(schools=school).values("id", "name")
+    return JsonResponse({"departments": list(departments)})
+
 
 # ----------------- CLASS MANAGEMENT -----------------------
+
 def class_management(request):
     teachers = Teacher.objects.all()  # Get teachers
     classes = ClassGroup.objects.all()  # Get classes
@@ -337,7 +447,7 @@ def assign_teacher_to_class(request):
 
 @login_required
 def remove_teacher_from_class(request):
-    """Remove a teacher from a class and disassociate completely."""
+    """Remove a teacher from a class and return teachers with their assigned classes."""
     user_school = request.user.school
     if not user_school:
         return JsonResponse({"error": "User is not associated with any school"}, status=400)
@@ -346,73 +456,48 @@ def remove_teacher_from_class(request):
         teacher_id = request.POST.get('remove-teacher')
         class_id = request.POST.get('remove-class')
 
-        # Ensure both teacher and class exist in the same school
+        # Validate teacher and class within the same school
         teacher = get_object_or_404(Teacher, id=teacher_id, school=user_school)
-
-        # Fetch the department and class, both tied to school
         class_obj = get_object_or_404(ClassGroup, id=class_id, department__schools=user_school)
 
-        # Remove teacher-class association
+        # Delete association
         deleted_count, _ = ClassTeacher.objects.filter(
             teacher=teacher, assigned_class=class_obj
         ).delete()
 
         if deleted_count > 0:
             return JsonResponse({"message": "Teacher removed successfully!"})
-        return JsonResponse({"error": "Teacher was not assigned to this class"}, status=400)
+        else:
+            return JsonResponse({"error": "Teacher was not assigned to this class"}, status=400)
 
-    # GET fallback — return available teachers for selection
-    teachers = Teacher.objects.filter(school=user_school)
-    return JsonResponse({
-        "teachers": list(teachers.values("id", "user__first_name", "user__last_name"))
-    })
+    # GET request: return all teachers with their assigned classes
+    teachers = Teacher.objects.filter(school=user_school).select_related('user')
+    teacher_ids = [t.id for t in teachers]
 
+    # Fetch all ClassTeacher relations for these teachers in one query
+    assignments = ClassTeacher.objects.filter(teacher_id__in=teacher_ids).select_related('assigned_class')
 
-@login_required
-def get_classes_by_department(request):
-    """Fetch classes based on department, ensuring it belongs to the user's school."""
-    department_id = request.GET.get("department_id")
-    user_school = request.user.school
-
-    if not department_id:
-        return JsonResponse({"error": "Department ID is required"}, status=400)
-
-    try:
-        # ✅ Ensure department is actually linked to the user's school
-        department = Department.objects.get(id=department_id, schools=user_school)
-
-        # ✅ Restrict classes to this department AND the current user's school
-        classes = ClassGroup.objects.filter(
-            department=department,
-            school=user_school
-        ).values("id", "name")
-
-        return JsonResponse({"classes": list(classes)})
-    except Department.DoesNotExist:
-        return JsonResponse({"error": "Invalid department selection"}, status=400)
-
-
-@login_required
-def get_teacher_classes(request):
-    teacher_id = request.GET.get('teacher_id')
-    user_school = request.user.school
-
-    if not teacher_id or not user_school:
-        return JsonResponse({'error': 'Missing teacher or school info'}, status=400)
-
-    teacher = get_object_or_404(Teacher, id=teacher_id, school=user_school)
-
-    try:
-        class_teacher = ClassTeacher.objects.select_related('assigned_class').get(teacher=teacher)
-        assigned_class = class_teacher.assigned_class
-        return JsonResponse({
-            'class': {
-                'id': assigned_class.id,
-                'name': assigned_class.name
-            }
+    # Map teacher_id -> list of assigned classes
+    teacher_classes_map = {}
+    for assign in assignments:
+        teacher_classes_map.setdefault(assign.teacher_id, []).append({
+            "id": assign.assigned_class.id,
+            "name": assign.assigned_class.name,
         })
-    except ClassTeacher.DoesNotExist:
-        return JsonResponse({'class': None})  # Teacher has no class
+
+    # Build final data
+    data = []
+    for teacher in teachers:
+        data.append({
+            "id": teacher.id,
+            "first_name": teacher.user.first_name,
+            "last_name": teacher.user.last_name,
+            "assigned_classes": teacher_classes_map.get(teacher.id, [])
+        })
+
+    return JsonResponse({"teachers": data})
+
+
 
 # ------------------ TEACHER MANAGEMENT --------------------
 
@@ -430,18 +515,28 @@ def manual_upload(request):
     if request.method != "POST":
         return JsonResponse({"error": "Invalid request method."}, status=405)
 
-    data = request.POST
+    data = request.POST.copy()  # make a mutable copy so we can normalize values
     errors = {}
 
     required_fields = [
         "staff_id", "license_number", "first_name", "last_name",
-        "email", "phone_number", "password1", "password2"
+        "sex", "email", "phone_number", "password1", "password2"
     ]
 
-    # Check for required fields
+    # Check for required fields (custom handling for sex)
     for field in required_fields:
         if not data.get(field):
-            errors[field] = "This field is required."
+            if field == "sex":
+                errors["sex"] = "Please select Male or Female."
+            else:
+                errors[field] = "This field is required."
+
+    # Normalize and validate sex choice if provided
+    if data.get("sex"):
+        data["sex"] = data["sex"].strip().lower()
+        allowed_sex_values = [choice[0] for choice in User.SEX_CHOICES]  # ['male', 'female']
+        if data["sex"] not in allowed_sex_values:
+            errors["sex"] = "Sex must be either Male or Female."
 
     # Validate password match
     if data.get("password1") != data.get("password2"):
@@ -473,6 +568,7 @@ def manual_upload(request):
         password=make_password(data.get("password1")),
         staff_id=data.get("staff_id"),
         license_number=data.get("license_number"),
+        sex=data.get("sex"),  # normalized to lowercase
         role="teacher",
         school=request.user.school,
         district=request.user.district,
@@ -480,6 +576,7 @@ def manual_upload(request):
     )
 
     return JsonResponse({"success": True, "message": "Teacher registered successfully!"})
+
 
 @login_required
 def bulk_upload_teachers(request):
@@ -489,26 +586,22 @@ def bulk_upload_teachers(request):
         file_extension = os.path.splitext(file.name)[1].lower()
 
         # Validate file type
-        if not is_valid_file_type(file_extension):
+        if file_extension not in [".csv", ".xls", ".xlsx"]:
             return JsonResponse({"success": False, "error": "Invalid file type! Only .csv, .xls, and .xlsx files are allowed."}, status=400)
 
-        # Save and load the file (CSV or Excel)
+        # Save and load the file
         file_path = default_storage.save(f"uploads/{file.name}", file)
         df = load_file(file_extension, default_storage.path(file_path))
-
         if df is None:
             return JsonResponse({"success": False, "error": "Error reading the file. Ensure it's a valid CSV or Excel file."}, status=400)
 
-        # Validate and process rows
-        user = request.user
-        teachers_created, skipped_entries = process_bulk_teachers(df, user)
+        teachers_created, skipped_entries = process_bulk_teachers(df, request.user)
 
         response_data = {
             "success": True,
             "message": f"{teachers_created} teachers uploaded successfully!",
-            "skipped_entries": skipped_entries,  # Include skipped entries for frontend debugging
+            "skipped_entries": skipped_entries,
         }
-
         if skipped_entries:
             response_data["warning"] = "Some rows were skipped due to validation errors."
 
@@ -517,38 +610,37 @@ def bulk_upload_teachers(request):
     return JsonResponse({"success": False, "error": "Invalid request"}, status=400)
 
 
-def is_valid_file_type(file_extension):
-    """Check if the uploaded file is of a valid type."""
-    return file_extension in [".csv", ".xls", ".xlsx"]
-
 def load_file(file_extension, file_path):
     """Load CSV or Excel file into a pandas DataFrame."""
     try:
         if file_extension == ".csv":
-            return pd.read_csv(file_path, dtype=str)  # Read all columns as strings to prevent data loss
-        elif file_extension in [".xls", ".xlsx"]:
-            return pd.read_excel(file_path, dtype=str)
+            return pd.read_csv(file_path, dtype=str)
+        return pd.read_excel(file_path, dtype=str)
     except Exception as e:
         logger.error(f"Error loading file: {str(e)}")
         return None
 
+
 def process_bulk_teachers(df, user):
     """Process and create teacher records from the DataFrame."""
-    required_columns = ["staff_id", "license_number", "first_name", "last_name", "email", "phone_number", "password1", "password2"]
-
-    # Validate required columns
+    required_columns = [
+        "staff_id", "license_number", "first_name", "last_name",
+        "sex", "email", "phone_number", "password1", "password2"
+    ]
     if not all(col in df.columns for col in required_columns):
         raise ValueError("Invalid file format. Please use the provided template.")
 
-    df = df.fillna("")  # Prevent NaN values
+    df = df.fillna("")
     teachers_created = 0
     skipped_entries = []
 
     existing_staff_ids = set(User.objects.values_list("staff_id", flat=True))
     existing_emails = set(User.objects.values_list("email", flat=True))
+    allowed_sex_values = [choice[0] for choice in User.SEX_CHOICES]
 
     for index, row in df.iterrows():
         staff_id = str(row["staff_id"]).strip()
+        sex = str(row["sex"]).strip().lower()
         email = str(row["email"]).strip().lower()
         phone_number = str(row["phone_number"]).strip()
         password1 = str(row["password1"]).strip()
@@ -559,130 +651,270 @@ def process_bulk_teachers(df, user):
             skipped_entries.append(f"Row {index+2}: Duplicate staff_id ({staff_id}) or email ({email}).")
             continue
 
-        # Validate row data
-        error = validate_teacher_row(staff_id, email, phone_number, password1, password2, index + 2)
+        # Validate row
+        error = validate_teacher_row(staff_id, email, phone_number, password1, password2, sex, index + 2)
         if error:
             skipped_entries.append(error)
             continue
 
-        # ✅ Create & Save User First
+        # Create teacher user
         new_user = User(
             staff_id=staff_id,
             license_number=row["license_number"],
             email=email,
             first_name=row["first_name"],
             last_name=row["last_name"],
+            sex=sex,
             phone_number=phone_number,
             role="teacher",
-            school=user.school,  # Assign school from logged-in user
+            school=user.school,
             circuit=user.circuit,
             district=user.district
         )
         new_user.set_password(password1)
-        new_user.save()  # ✅ Save User First
-
+        new_user.save()
         teachers_created += 1
 
     return teachers_created, skipped_entries
 
-def validate_teacher_row(staff_id, email, phone_number, password1, password2, row_num):
-    """Validate a single row of teacher data."""
-    if not all([staff_id, email, phone_number, password1, password2]):
+
+def validate_teacher_row(staff_id, email, phone_number, password1, password2, sex, row_num):
+    """Validate a single teacher row."""
+    allowed_sex_values = [choice[0] for choice in User.SEX_CHOICES]
+
+    # Required fields
+    if not all([staff_id, email, phone_number, password1, password2, sex]):
         return f"Row {row_num}: Missing required fields."
 
-    # Validate email format
+    # Sex validation
+    sex = sex.strip().lower()
+    if sex not in allowed_sex_values:
+        return f"Row {row_num}: Sex must be either Male or Female."
+
+    # Email format
     try:
         validate_email(email)
     except ValidationError:
         return f"Row {row_num}: Invalid email format ({email})."
 
-    # Validate phone number
+    # Phone number format
     if not phone_number.isdigit() or len(phone_number) < 10:
         return f"Row {row_num}: Invalid phone number ({phone_number})."
 
-    # Validate password matching and strength
+    # Password checks
     if password1 != password2:
         return f"Row {row_num}: Passwords do not match."
     if len(password1) < 8:
-        return f"Row {row_num}: Password too short."
+        return f"Row {row_num}: Password too short (minimum 8 characters)."
 
     return None
 
 
-def create_teacher_user(row, user):
-    """Create a User instance (but do not save)."""
-    return User(
-        staff_id=row["staff_id"],
-        license_number=row["license_number"],
-        email=row["email"].strip().lower(),
-        first_name=row["first_name"],
-        last_name=row["last_name"],
-        phone_number=row["phone_number"],
-        role="teacher",
-        school=user.school,
-        circuit=user.circuit,
-        district=user.district
-    )
+def load_file(file_extension, file_path):
+    """Load CSV or Excel file into a pandas DataFrame."""
+    try:
+        if file_extension == ".csv":
+            return pd.read_csv(file_path, dtype=str)
+        return pd.read_excel(file_path, dtype=str)
+    except Exception as e:
+        logger.error(f"Error loading file: {str(e)}")
+        return None
+
+
+def process_bulk_teachers(df, user):
+    """Process and create teacher records from the DataFrame."""
+    required_columns = [
+        "staff_id", "license_number", "first_name", "last_name",
+        "sex", "email", "phone_number", "password1", "password2"
+    ]
+    if not all(col in df.columns for col in required_columns):
+        raise ValueError("Invalid file format. Please use the provided template.")
+
+    df = df.fillna("")
+    teachers_created = 0
+    skipped_entries = []
+
+    existing_staff_ids = set(User.objects.values_list("staff_id", flat=True))
+    existing_emails = set(User.objects.values_list("email", flat=True))
+    allowed_sex_values = [choice[0] for choice in User.SEX_CHOICES]
+
+    for index, row in df.iterrows():
+        staff_id = str(row["staff_id"]).strip()
+        sex = str(row["sex"]).strip().lower()
+        email = str(row["email"]).strip().lower()
+        phone_number = str(row["phone_number"]).strip()
+        password1 = str(row["password1"]).strip()
+        password2 = str(row["password2"]).strip()
+
+        # Skip duplicates
+        if staff_id in existing_staff_ids or email in existing_emails:
+            skipped_entries.append(f"Row {index+2}: Duplicate staff_id ({staff_id}) or email ({email}).")
+            continue
+
+        # Validate row
+        error = validate_teacher_row(staff_id, email, phone_number, password1, password2, sex, index + 2)
+        if error:
+            skipped_entries.append(error)
+            continue
+
+        # Create teacher user
+        new_user = User(
+            staff_id=staff_id,
+            license_number=row["license_number"],
+            email=email,
+            first_name=row["first_name"],
+            last_name=row["last_name"],
+            sex=sex,
+            phone_number=phone_number,
+            role="teacher",
+            school=user.school,
+            circuit=user.circuit,
+            district=user.district
+        )
+        new_user.set_password(password1)
+        new_user.save()
+        teachers_created += 1
+
+    return teachers_created, skipped_entries
+
+
+def validate_teacher_row(staff_id, email, phone_number, password1, password2, sex, row_num):
+    """Validate a single teacher row."""
+    allowed_sex_values = [choice[0] for choice in User.SEX_CHOICES]
+
+    # Required fields
+    if not all([staff_id, email, phone_number, password1, password2, sex]):
+        return f"Row {row_num}: Missing required fields."
+
+    # Sex validation
+    sex = sex.strip().lower()
+    if sex not in allowed_sex_values:
+        return f"Row {row_num}: Sex must be either Male or Female."
+
+    # Email format
+    try:
+        validate_email(email)
+    except ValidationError:
+        return f"Row {row_num}: Invalid email format ({email})."
+
+    # Phone number format
+    if not phone_number.isdigit() or len(phone_number) < 10:
+        return f"Row {row_num}: Invalid phone number ({phone_number})."
+
+    # Password checks
+    if password1 != password2:
+        return f"Row {row_num}: Passwords do not match."
+    if len(password1) < 8:
+        return f"Row {row_num}: Password too short (minimum 8 characters)."
+
+    return None
+
+
 
 def download_teacher_template(request, file_format):
-    """Generate teacher upload template."""
-    headers = ["staff_id", "license_number", "first_name", "last_name", "email", "phone_number", "password1", "password2"]
+    """
+    Generate a bulk teacher upload template with:
+    - Styled teal header row (white bold centered text)
+    - Dropdown for 'Sex'
+    - Phone Number column formatted as text (preserve leading 0)
+    - Email validation (must contain @ and .)
+    - Auto-fit columns
+    - Frozen header row
+    """
 
-    if file_format == "csv":
+    headers = [
+        "Staff ID",          # staff_id
+        "License Number",    # license_number
+        "First Name",        # first_name
+        "Last Name",         # last_name
+        "Sex",               # sex ('Male' or 'Female')
+        "Email",             # email
+        "Phone Number",      # phone_number
+        "Password",          # password1
+        "Confirm Password"   # password2
+    ]
+
+    if file_format.lower() == "csv":
         response = HttpResponse(content_type="text/csv")
         response["Content-Disposition"] = 'attachment; filename="bulk_teacher_upload_template.csv"'
-
         writer = csv.writer(response)
         writer.writerow(headers)
         return response
 
-    elif file_format == "excel":
-        response = HttpResponse(content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    elif file_format.lower() in ["xls", "xlsx", "excel"]:
+        response = HttpResponse(
+            content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        )
         response["Content-Disposition"] = 'attachment; filename="bulk_teacher_upload_template.xlsx"'
 
         workbook = Workbook()
         sheet = workbook.active
         sheet.title = "Teacher Template"
-        sheet.append(headers)  # ✅ Add headers
+
+        # Add headers
+        sheet.append(headers)
+
+        # 🎨 Style header row
+        header_fill = PatternFill(start_color="008080", end_color="008080", fill_type="solid")  # Teal
+        header_font = Font(color="FFFFFF", bold=True)  # White bold text
+        for col_num, _ in enumerate(headers, 1):
+            cell = sheet.cell(row=1, column=col_num)
+            cell.fill = header_fill
+            cell.font = header_font
+            cell.alignment = Alignment(horizontal="center", vertical="center")
+
+        # Pre-fill 50 rows (adjustable)
+        for row in range(2, 52):
+            sheet.append(["", "", "", "", "", "", "", "", ""])
+
+            # ✅ Sex column (E) -> Center align
+            sex_cell = sheet.cell(row=row, column=5)
+            sex_cell.alignment = Alignment(horizontal="center")
+
+            # ✅ Phone Number column (G) -> Text format
+            phone_cell = sheet.cell(row=row, column=7)
+            phone_cell.number_format = "@"
+
+        # 📌 Dropdown validation for 'Sex' (Column E)
+        dv_sex = DataValidation(type="list", formula1='"Male,Female"', allow_blank=True)
+        dv_sex.prompt = "Select either Male or Female"
+        dv_sex.error = "Invalid entry. Choose Male or Female."
+        sheet.add_data_validation(dv_sex)
+        dv_sex.add(f"E2:E51")
+
+        # 📌 Email validation (Column F) -> must contain @ and .
+        # Excel formula: =AND(ISNUMBER(SEARCH("@",F2)),ISNUMBER(SEARCH(".",F2)))
+        dv_email = DataValidation(
+            type="custom",
+            formula1='=AND(ISNUMBER(SEARCH("@",F2)),ISNUMBER(SEARCH(".",F2)))',
+            allow_blank=True
+        )
+        dv_email.prompt = "Enter a valid email address (must contain @ and .)"
+        dv_email.error = "Invalid email format."
+        sheet.add_data_validation(dv_email)
+        dv_email.add(f"F2:F51")
+
+        # 📏 Auto-fit column widths
+        for col_num, header in enumerate(headers, 1):
+            col_letter = get_column_letter(col_num)
+            max_length = len(header)
+            for row in sheet.iter_rows(min_row=2, max_row=sheet.max_row, min_col=col_num, max_col=col_num):
+                for cell in row:
+                    if cell.value:
+                        max_length = max(max_length, len(str(cell.value)))
+            sheet.column_dimensions[col_letter].width = max_length + 2
+
+        # 📌 Freeze header row
+        sheet.freeze_panes = "A2"
 
         workbook.save(response)
         return response
 
     else:
-        return HttpResponse("Invalid file format", status=400)
-
-@login_required
-def get_available_terms(request):
-    """Returns available academic terms and years in an object format with 'id' and 'name'."""
-    
-    academic_year_str = request.GET.get("academic_year", "2024/2025")  # Default to current year format
-    if "/" in academic_year_str:
-        try:
-            base_year = int(academic_year_str.split("/")[0])  # Extract base year (e.g., 2024)
-        except ValueError:
-            return JsonResponse({"error": "Invalid academic year format"}, status=400)
-    else:
-        try:
-            base_year = int(academic_year_str)  # Fallback if single year is provided
-            academic_year_str = f"{base_year}/{base_year + 1}"
-        except ValueError:
-            return JsonResponse({"error": "Invalid academic year format"}, status=400)
-
-    academic_years = [{"id": year, "name": f"{year}/{year+1}"} for year in range(2020, 2050)]
-    terms = [{"id": i + 1, "name": term} for i, term in enumerate(["Term 1", "Term 2", "Term 3"])]
-
-    return JsonResponse({"terms": terms, "academic_years": academic_years, "selected_academic_year": academic_year_str})
+        return HttpResponse("Invalid file format. Use 'csv' or 'excel'.", status=400)
 
 
-@login_required
-def get_departments(request):
-    """Fetch departments belonging to the logged-in user's school."""
-    if not hasattr(request.user, "school") or request.user.school is None:
-        return JsonResponse({"error": "User has no associated school."}, status=400)
-    
-    school = request.user.school
-    departments = Department.objects.filter(schools=school).values("id", "name")
-    return JsonResponse({"departments": list(departments)})
+
     
 
 #-------------- PERFORMANCE ANALYSIS -------------------
@@ -690,172 +922,296 @@ def school_performance_analysis(request):
     context = get_school_performance_context(request)
     return render(request, 'school/school_performance_analysis.html', context)
 
+
+
+@login_required
 def get_school_performance_context(request):
     """Generates school-wide performance analysis including departmental class performance."""
+    try:
+        # 1️⃣ Authorization check
+        user = request.user
+        if not hasattr(user, 'school') or user.role != 'headteacher':
+            return redirect("homepage")
 
-    # Load filters
-    filter_options = json.loads(get_available_terms(request).content)
-    academic_year = request.GET.get("academic_year", "").strip()
-    selected_term = request.GET.get("term", "all")
+        school = user.school
 
-    valid_years = [year["name"] for year in filter_options["academic_years"]]
-    academic_year = academic_year if academic_year in valid_years else filter_options["selected_academic_year"]
+        # -----------------------------
+        # 2️⃣ Determine academic year & term using helper
+        # -----------------------------
+        # Check if GET param overrides default year
+        academic_year_str = request.GET.get("academic_year")
+        default_year = None
+        if academic_year_str:
+            try:
+                default_year = int(academic_year_str.split("/")[0])
+            except (ValueError, IndexError):
+                pass
 
-    all_terms = [t["name"] for t in filter_options["terms"]]
-    selected_term = selected_term if selected_term in all_terms else "Term 1"
+        # Use helper to get smart defaults
+        selected_term, academic_year = get_smart_term(default_year)
 
-    user = request.user
-    if not hasattr(user, 'school') or user.role != 'headteacher':
-        return redirect("homepage")
+        # -----------------------------
+        # 3️⃣ Load available terms & academic years for filters
+        # -----------------------------
+        academic_years = [{"id": year, "name": f"{year}/{year+1}"} for year in range(2020, 2050)]
+        terms = [{"id": i+1, "name": term} for i, term in enumerate(["Term 1", "Term 2", "Term 3"])]
 
-    school = user.school
+        valid_years = [ay["name"] for ay in academic_years]
+        all_terms = [t["name"] for t in terms]
 
-    selected_marks = StudentMark.objects.filter(
-        academic_year=academic_year,
-        term=selected_term,
-        student__school=school
-    ).select_related("subject", "student__class_group", "student")
+        # Validate GET params (fall back to helper defaults)
+        academic_year = academic_year if academic_year in valid_years else valid_years[0]
+        selected_term = selected_term if selected_term in all_terms else all_terms[0]
 
-    # Build Department → Subject → Class → [Marks]
-    dept_structure = defaultdict(lambda: defaultdict(lambda: defaultdict(list)))
+        # -----------------------------
+        # 4️⃣ Department filters
+        # -----------------------------
+        department_filter_raw = request.GET.get("department", "all")
+        departments_response = get_departments(request)
+        departments_json = json.loads(departments_response.content)
+        available_departments = [dept['name'] for dept in departments_json.get('departments', [])]
+        if not available_departments:
+            available_departments = ["KG", "Lower Primary", "Upper Primary", "JHS"]
 
-    department_class_map = {
-        dept.name: set(
-            ClassGroup.objects.filter(department=dept, school=school).values_list("name", flat=True)
+        department_filter = "all"
+        if department_filter_raw and department_filter_raw != "all":
+            dept_variations = {}
+            for dept in available_departments:
+                dept_variations[dept.lower()] = dept
+                dept_variations[slugify(dept)] = dept
+                if dept == "KG":
+                    dept_variations["kindergarten"] = dept
+                    dept_variations["k.g"] = dept
+                elif "Primary" in dept:
+                    dept_variations[dept.replace(" ", "").lower()] = dept
+
+            normalized_input = department_filter_raw.lower().strip()
+            department_filter = dept_variations.get(normalized_input) or \
+                                dept_variations.get(slugify(normalized_input)) or \
+                                "all"
+
+        # -----------------------------
+        # 5️⃣ Marks query
+        # -----------------------------
+        marks_query = StudentMark.objects.filter(
+            academic_year=academic_year,
+            term=selected_term,
+            student__school=school,
+            mark__isnull=False
+        ).select_related(
+            "subject",
+            "class_group",
+            "class_group__department",
+            "student",
+            "teacher"
         )
-        for dept in Department.objects.filter(schools=school)
-    }
 
-    for mark in selected_marks:
-        subject = mark.subject
-        subject_name = subject.name
-        class_name = mark.student.class_group.name
+        if department_filter != "all":
+            marks_query = marks_query.filter(
+                Q(class_group__department__name=department_filter) |
+                Q(class_group__name__startswith=department_filter.split()[0])
+            )
 
-        for dept in subject.department.all():
-            dept_name = dept.name
+        # -----------------------------
+        # 6️⃣ Initialize data structures
+        # -----------------------------
+        departments = {
+            dept: {
+                'classes': set(),
+                'subjects': set(),
+                'teachers': set(),
+                'student_count': 0
+            }
+            for dept in available_departments
+        }
 
-            if class_name not in department_class_map.get(dept_name, set()):
+        grouped_data = defaultdict(lambda: defaultdict(lambda: defaultdict(list)))
+        gender_performance = defaultdict(lambda: defaultdict(list))
+        class_performance = defaultdict(lambda: defaultdict(list))
+        subject_distribution = defaultdict(list)
+        top_performers = defaultdict(list)
+        at_risk_students = defaultdict(list)
+        student_averages = defaultdict(list)
+
+        # -----------------------------
+        # 7️⃣ Process marks data
+        # -----------------------------
+        for mark in marks_query:
+            student = mark.student
+            subject = mark.subject
+            class_group = mark.class_group
+            if not all([class_group, subject, student]):
+                continue
+            try:
+                score = float(mark.mark)
+            except (TypeError, ValueError):
                 continue
 
-            dept_structure[dept_name][subject_name][class_name].append(float(mark.mark))
+            # Determine department
+            dept_name = class_group.department.name if class_group.department else None
+            if not dept_name:
+                for dept in available_departments:
+                    if dept in class_group.name:
+                        dept_name = dept
+                        break
+                if not dept_name:
+                    continue
 
-    # Fixed: Store each department inside the loop
-    departments = {}
-    subject_averages = {}
-    for dept_name, subjects in dept_structure.items():
-        all_class_names = set()
-        dept_subjects = {}
-        averages = {}
-        for subject_name, classes in subjects.items():
-            class_avgs = {}
-            all_scores = []
-            for class_name, scores in classes.items():
-                all_class_names.add(class_name)
-                avg = round(sum(scores) / len(scores), 2)
-                class_avgs[class_name] = avg
-                all_scores.extend(scores)
-            dept_subjects[subject_name] = class_avgs
-            averages[subject_name] = round(sum(all_scores) / len(all_scores), 2) if all_scores else 0.0
-        departments[dept_name] = {
-            "subjects": dept_subjects,
-            "all_classes": sorted(all_class_names)
+            class_name = class_group.name
+            subject_name = subject.name
+            gender = student.sex if student.sex else 'Other'
+
+            departments[dept_name]['classes'].add(class_name)
+            departments[dept_name]['subjects'].add(subject_name)
+            if mark.teacher and hasattr(mark.teacher, 'user'):
+                try:
+                    departments[dept_name]['teachers'].add(mark.teacher.user.get_full_name())
+                except Exception:
+                    pass
+
+            grouped_data[dept_name][class_name][subject_name].append(mark)
+            gender_performance[dept_name][subject_name].append((gender, score))
+            class_performance[dept_name][subject_name].append((class_name, score))
+            subject_distribution[subject_name].append(score)
+            student_key = f"{dept_name}-{class_name}-{student.id}"
+            student_averages[student_key].append(score)
+
+        # -----------------------------
+        # 8️⃣ Process gender and class performance
+        # -----------------------------
+        processed_gender_data = {}
+        for dept, data in departments.items():
+            processed_gender_data[dept] = {'labels': [], 'Male': [], 'Female': [], 'Other': []}
+            for subject in sorted(data['subjects']):
+                scores = gender_performance[dept].get(subject, [])
+                processed_gender_data[dept]['labels'].append(subject)
+                male_scores = [s for g, s in scores if g == 'Male']
+                female_scores = [s for g, s in scores if g == 'Female']
+                other_scores = [s for g, s in scores if g not in ['Male', 'Female']]
+                processed_gender_data[dept]['Male'].append(round(sum(male_scores)/len(male_scores), 2) if male_scores else 0)
+                processed_gender_data[dept]['Female'].append(round(sum(female_scores)/len(female_scores), 2) if female_scores else 0)
+                processed_gender_data[dept]['Other'].append(round(sum(other_scores)/len(other_scores), 2) if other_scores else 0)
+
+        processed_class_data = {}
+        for dept, data in departments.items():
+            processed_class_data[dept] = {'labels': sorted(data['subjects']), 'datasets': {}}
+            for class_name in sorted(data['classes']):
+                class_data = []
+                for subject in processed_class_data[dept]['labels']:
+                    subject_scores = [s for c, s in class_performance[dept].get(subject, []) if c == class_name]
+                    avg = round(sum(subject_scores)/len(subject_scores), 2) if subject_scores else 0
+                    class_data.append(avg)
+                processed_class_data[dept]['datasets'][class_name] = class_data
+
+        processed_distribution = {}
+        for subject, scores in subject_distribution.items():
+            processed_distribution[subject] = {
+                '90-100': len([s for s in scores if 90 <= s <= 100]),
+                '80-89': len([s for s in scores if 80 <= s < 90]),
+                '70-79': len([s for s in scores if 70 <= s < 80]),
+                '60-69': len([s for s in scores if 60 <= s < 70]),
+                '55-59': len([s for s in scores if 55 <= s < 60]),
+                '50-54': len([s for s in scores if 50 <= s < 55]),
+                '45-49': len([s for s in scores if 45 <= s < 50]),
+                '40-44': len([s for s in scores if 40 <= s < 45]),
+                '0-39': len([s for s in scores if s < 40]),
+            }
+
+        # -----------------------------
+        # 9️⃣ Process top/at-risk students
+        # -----------------------------
+        top_performers = defaultdict(list)
+        at_risk_students = defaultdict(list)
+        for student_key, scores in student_averages.items():
+            dept_name, class_name, student_id = student_key.split('-')
+            try:
+                student = Student.objects.get(id=student_id)
+                avg_score = sum(scores) / len(scores) if scores else 0
+                student_marks = marks_query.filter(student=student)
+                subject_scores = {mark.subject.name: float(mark.mark) for mark in student_marks if mark.subject}
+                if avg_score >= 70:
+                    strengths = [subj for subj, score in subject_scores.items() if score >= 80][:3]
+                    top_performers[dept_name].append({'class': class_name, 'name': str(student), 'avg': round(avg_score, 2), 'strengths': strengths})
+                elif avg_score < 50:
+                    weaknesses = [subj for subj, score in subject_scores.items() if score < 50][:3]
+                    at_risk_students[dept_name].append({'class': class_name, 'name': str(student), 'avg': round(avg_score, 2), 'concerns': weaknesses})
+            except Student.DoesNotExist:
+                continue
+
+        for dept in top_performers:
+            top_performers[dept] = sorted(top_performers[dept], key=lambda x: x['avg'], reverse=True)[:3]
+        for dept in at_risk_students:
+            at_risk_students[dept] = sorted(at_risk_students[dept], key=lambda x: x['avg'])[:3]
+
+        # -----------------------------
+        # 10️⃣ Student counts per department
+        # -----------------------------
+        assessed_student_ids = marks_query.values_list('student_id', flat=True).distinct()
+        department_student_counts = defaultdict(int)
+        for class_group in ClassGroup.objects.filter(school=school).select_related('department'):
+            dept_name = class_group.department.name if class_group.department else None
+            if not dept_name:
+                for dept in available_departments:
+                    if dept in class_group.name:
+                        dept_name = dept
+                        break
+            if not dept_name:
+                continue
+            student_count = Student.objects.filter(
+                id__in=assessed_student_ids,
+                class_history__class_group=class_group,
+                class_history__is_current=True
+            ).distinct().count()
+            department_student_counts[dept_name] += student_count
+
+        for dept in departments:
+            departments[dept]['student_count'] = department_student_counts.get(dept, 0)
+
+        # -----------------------------
+        # 11️⃣ Final metrics and context
+        # -----------------------------
+        total_students = len(assessed_student_ids)
+        overall_avg = marks_query.aggregate(avg=Avg('mark'))['avg'] or 0
+        pass_rate = marks_query.filter(mark__gte=50).count() / marks_query.count() * 100 if marks_query.count() > 0 else 0
+
+        dept_iterable = available_departments if department_filter == "all" else [department_filter]
+
+        context = {
+            'academic_year': academic_year,
+            'selected_term': selected_term,
+            'department_filter': department_filter,
+            'available_years': valid_years,
+            'available_terms': all_terms,
+            'available_departments': available_departments,
+            'grouped_data': grouped_data,
+            'total_students': total_students,
+            'overall_avg': round(overall_avg, 2),
+            'pass_rate': round(pass_rate, 2),
+            'departments': {
+                dept: {
+                    'classes': sorted(departments[dept]['classes']),
+                    'subjects': sorted(departments[dept]['subjects']),
+                    'teachers': sorted(departments[dept]['teachers']),
+                    'student_count': departments[dept]['student_count'],
+                    'gender_data': processed_gender_data.get(dept, {'labels': [], 'Male': [], 'Female': [], 'Other': []}),
+                    'class_data': {
+                        'labels': processed_class_data.get(dept, {}).get('labels', []),
+                        'datasets': processed_class_data.get(dept, {}).get('datasets', {})
+                    },
+                    'distribution_data': processed_distribution,
+                    'top_performers': top_performers.get(dept, []),
+                    'at_risk_students': at_risk_students.get(dept, [])
+                }
+                for dept in dept_iterable
+            }
         }
-        subject_averages[dept_name] = averages
 
-    # Subject-wide averages (for bucket analysis)
-    subject_marks = defaultdict(list)
-    for mark in selected_marks:
-        subject_marks[mark.subject.name].append(float(mark.mark))
+        return context
 
-    subjects = {
-        subject: round(sum(marks) / len(marks), 2) if marks else "-"
-        for subject, marks in subject_marks.items()
-    }
+    except Exception as e:
+        logger.error(f"Error in performance view: {str(e)}", exc_info=True)
+        return redirect("homepage")
 
-    # Score buckets
-    all_scores = [score for scores in subject_marks.values() for score in scores]
-    score_buckets = {
-        "90-100": sum(1 for s in all_scores if 90 <= s <= 100),
-        "80-89": sum(1 for s in all_scores if 80 <= s < 90),
-        "70-79": sum(1 for s in all_scores if 70 <= s < 80),
-        "60-69": sum(1 for s in all_scores if 60 <= s < 70),
-        "55-59": sum(1 for s in all_scores if 55 <= s < 60),
-        "50-54": sum(1 for s in all_scores if 50 <= s < 55),
-        "45-49": sum(1 for s in all_scores if 45 <= s < 50),
-        "40-44": sum(1 for s in all_scores if 40 <= s < 45),
-        "0-39": sum(1 for s in all_scores if s < 40),
-    }
-
-    # Term & Academic Trend
-    base_year = int(academic_year.split("/")[0])
-    prev_1 = f"{base_year - 1}/{base_year}"
-    prev_2 = f"{base_year - 2}/{base_year - 1}"
-    academic_years = [prev_2, prev_1, academic_year]
-
-    if selected_term == "Term 1":
-        term_sequence = [("Term 2", prev_1), ("Term 3", prev_1), ("Term 1", academic_year)]
-    elif selected_term == "Term 2":
-        term_sequence = [("Term 3", prev_1), ("Term 1", academic_year), ("Term 2", academic_year)]
-    else:
-        term_sequence = [("Term 1", academic_year), ("Term 2", academic_year), ("Term 3", academic_year)]
-
-    term_keys = [f"{t} ({y})" for t, y in term_sequence]
-    q_terms = Q()
-    for term, year in term_sequence:
-        q_terms |= Q(term=term, academic_year=year)
-
-    trend_marks = StudentMark.objects.filter(student__school=school).filter(q_terms)
-
-    term_aggregates = {key: [] for key in term_keys}
-    year_aggregates = {year: [] for year in academic_years}
-
-    for mark in trend_marks:
-        score = float(mark.mark)
-        key = f"{mark.term} ({mark.academic_year})"
-        if key in term_aggregates:
-            term_aggregates[key].append(score)
-        if mark.academic_year in year_aggregates:
-            year_aggregates[mark.academic_year].append(score)
-
-    term_trend = {
-        "School": school.name,
-        **{key: round(sum(v) / len(v), 2) if v else "-" for key, v in term_aggregates.items()}
-    }
-    academic_trend = {
-        "School": school.name,
-        **{year: round(sum(v) / len(v), 2) if v else "-" for year, v in year_aggregates.items()}
-    }
-
-    term_labels = list(term_trend.keys())[1:]
-    term_values = [float(val) if isinstance(val, (int, float)) else None for val in list(term_trend.values())[1:]]
-    year_labels = list(academic_trend.keys())[1:]
-    year_values = [float(val) if isinstance(val, (int, float)) else None for val in list(academic_trend.values())[1:]]
-
-    return {
-        "subjects": subjects,
-        "departments": departments,
-        "subject_averages": subject_averages,
-        "term_trend": term_trend,
-        "academic_trend": academic_trend,
-        "terms": all_terms,
-        "academic_years": valid_years,
-        "selected_year": academic_year,
-        "selected_term": selected_term,
-
-        "score_buckets": score_buckets,
-        "bucket_90_100": score_buckets["90-100"],
-        "bucket_80_89": score_buckets["80-89"],
-        "bucket_70_79": score_buckets["70-79"],
-        "bucket_60_69": score_buckets["60-69"],
-        "bucket_55_59": score_buckets["55-59"],
-        "bucket_50_54": score_buckets["50-54"],
-        "bucket_45_49": score_buckets["45-49"],
-        "bucket_40_44": score_buckets["40-44"],
-        "bucket_0_39": score_buckets["0-39"],
-
-        "term_chart": {"labels": term_labels, "data": term_values},
-        "year_chart": {"labels": year_labels, "data": year_values},
-    }
 
 
 @login_required
@@ -1039,10 +1395,11 @@ def headteacher_result_overview(request):
 
     return render(request, "school/result_review.html", {"page_obj": page_obj})
 
+
 @login_required
 @user_passes_test(lambda u: u.role == "headteacher")
 def headteacher_view_result(request, year, term, subject_id, class_id):
-    school = request.user.school  # Assuming the user has a 'school' attribute
+    school = request.user.school
     year = str(year).replace('-', '/')
     term = term.replace('-', ' ').title()
 
@@ -1066,32 +1423,30 @@ def headteacher_view_result(request, year, term, subject_id, class_id):
     subject = results[0].subject
     class_group = results[0].class_group
 
-    # Sort results by final_mark for ranking
     ranked_results = sorted(results, key=lambda r: r.final_mark or 0, reverse=True)
+
+    def get_remark(mark):
+        if 90 <= mark <= 100:
+            return "Distinction"
+        elif 80 <= mark < 90:
+            return "Excellent"
+        elif 70 <= mark < 80:
+            return "Very Good"
+        elif 60 <= mark < 70:
+            return "Good"
+        elif 55 <= mark < 60:
+            return "Credit"
+        elif 50 <= mark < 55:
+            return "Pass"
+        elif 45 <= mark < 50:
+            return "Weak Pass"
+        elif 39 <= mark < 45:
+            return "Unsatisfactory"
+        return "Fail"
 
     entries = []
     for index, result in enumerate(ranked_results):
         mark = result.final_mark or 0
-
-        if 90 <= mark <= 100:
-            remark = "Distinction"
-        elif 80 <= mark <= 89:
-            remark = "Excellent"
-        elif 70 <= mark <= 79:
-            remark = "Very Good"
-        elif 60 <= mark <= 69:
-            remark = "Good"
-        elif 55 <= mark <= 59:
-            remark = "Credit"
-        elif 50 <= mark <= 54:
-            remark = "Pass"
-        elif 45 <= mark <= 49:
-            remark = "Weak Pass"
-        elif 40 <= mark <= 44:
-            remark = "Unsatisfactory"
-        else:
-            remark = "Fail"
-
         entries.append({
             "result": result,
             "total_ca": result.total_ca,
@@ -1099,15 +1454,18 @@ def headteacher_view_result(request, year, term, subject_id, class_id):
             "exam_50": result.exam_50,
             "final_mark": result.final_mark,
             "position": index + 1,
-            "remark": remark
+            "remark": get_remark(mark)
         })
+
+    read_only = results.first().status == "Submitted"
 
     return render(request, "school/view_result.html", {
         "results": entries,
         "subject": subject,
         "class_group": class_group,
         "year": year,
-        "term": term
+        "term": term,
+        "read_only": read_only
     })
 
 
@@ -1265,7 +1623,7 @@ def clock_in(request):
         Notification.objects.create(
             sender=user,
             recipient=profile.school.headteacher,
-            message=f"{user.get_full_name()} clocked in at {now.strftime('%I:%M %p')} and awaits confirmation."
+            message=f"{f"{user.first_name} {user.last_name}",} clocked in at {now.strftime('%I:%M %p')} and awaits confirmation."
         )
 
     return JsonResponse({
@@ -1359,30 +1717,81 @@ def confirm_clock_in(request):
         return JsonResponse({"error": "Attendance record not found."}, status=404)
 
 
-
 @login_required
-def teacher_attendance_summary(request):
+def attendance_dashboard_view(request):
     user = request.user
     if not hasattr(user, 'school'):
         return redirect("homepage")
-    
     school = user.school
 
-    # Get selected academic year and term
-    filter_options = json.loads(get_available_terms(request).content)
-    available_years = [year["name"] for year in filter_options.get("academic_years", [])]
-    available_terms = [term["name"] for term in filter_options.get("terms", [])]
+    # --- 0️⃣ Get academic year & term using smart helper ---
+    academic_year_param = request.GET.get("academic_year")
+    default_year = None
+    if academic_year_param:
+        try:
+            default_year = int(academic_year_param.split("/")[0])
+        except (ValueError, IndexError):
+            pass
 
-    academic_year = request.GET.get("academic_year")
-    selected_year = academic_year if academic_year in available_years else filter_options.get("selected_academic_year")
+    selected_term, selected_academic_year = get_smart_term(default_year)
 
-    term = request.GET.get("term")
-    selected_term = term if term in available_terms else filter_options.get("selected_term", "Term 1")
+    # Allow GET params to override if valid
+    available_years = [f"{y}/{y+1}" for y in range(2020, 2050)]
+    available_terms = ["Term 1", "Term 2", "Term 3"]
+    selected_academic_year = academic_year_param if academic_year_param in available_years else selected_academic_year
+    term_param = request.GET.get("term")
+    selected_term = term_param if term_param in available_terms else selected_term
 
-    attendance_counts = (
+    # --- TermConfig ---
+    term_config = TermConfig.objects.filter(
+        school=school,
+        academic_year=selected_academic_year,
+        term=selected_term
+    ).first()
+    if not term_config:
+        return render(request, 'school/attendance_dashboard.html', {
+            'error': f'No active term found for {selected_academic_year} {selected_term}',
+            'academic_years': available_years,
+            'terms': available_terms,
+            'selected_academic_year': selected_academic_year,
+            'selected_term': selected_term
+        })
+
+    # --- Calculate Academic Weeks ---
+    def calculate_academic_weeks(start_date, end_date):
+        weeks = []
+        current_date = start_date
+        week_number = 1
+
+        if current_date.weekday() == 6:  # Sunday
+            current_date += timedelta(days=1)
+        elif current_date.weekday() == 5:  # Saturday
+            current_date += timedelta(days=2)
+
+        while current_date <= end_date:
+            week_start = current_date
+            days_until_friday = (4 - week_start.weekday()) % 7
+            week_end = min(week_start + timedelta(days=days_until_friday), end_date)
+            weeks.append({
+                'number': week_number,
+                'start': week_start,
+                'end': week_end,
+                'label': f"Week {week_number} ({week_start.strftime('%b %d')} - {week_end.strftime('%b %d')})"
+            })
+            current_date = week_end + timedelta(days=3)  # next Monday
+            week_number += 1
+
+        return weeks
+
+    academic_weeks = calculate_academic_weeks(term_config.start_date, term_config.end_date)
+
+    today = now().date()
+
+    # --- Teacher Attendance Summary ---
+    teacher_attendance_counts = (
         TeacherAttendance.objects.filter(
             teacher__school=school,
-            academic_year=selected_year,
+            academic_year=selected_academic_year,
             term=selected_term
         )
         .values("teacher__user__first_name", "teacher__user__last_name")
@@ -1394,12 +1803,467 @@ def teacher_attendance_summary(request):
         .order_by("teacher__user__first_name")
     )
 
-    context = {
-        "attendance_counts": attendance_counts,
-        "academic_years": available_years,
-        "terms": available_terms,
-        "selected_year": selected_year,
-        "selected_term": selected_term,
+    # --- Population statistics ---
+    total_students = Student.objects.filter(school=school).count()
+    total_teachers = Teacher.objects.filter(school=school).count()
+    male_students = Student.objects.filter(school=school, sex='Male').count()
+    female_students = Student.objects.filter(school=school, sex='Female').count()
+    male_teachers = Teacher.objects.filter(school=school, user__sex='male').count()
+    female_teachers = Teacher.objects.filter(school=school, user__sex='female').count()
+    total_population = total_students + total_teachers
+
+    donut_data = {
+        'total_population': total_population,
+        'male_teachers_pct': round((male_teachers / total_teachers) * 100, 1) if total_teachers else 0,
+        'female_teachers_pct': round((female_teachers / total_teachers) * 100, 1) if total_teachers else 0,
+        'male_students_pct': round((male_students / total_students) * 100, 1) if total_students else 0,
+        'female_students_pct': round((female_students / total_students) * 100, 1) if total_students else 0,
+        'male_teachers': male_teachers,
+        'female_teachers': female_teachers,
+        'male_students': male_students,
+        'female_students': female_students,
     }
 
-    return render(request, "school/attendance_summary.html", context)
+    # --- Attendance Cards ---
+    total_days = (term_config.end_date - term_config.start_date).days + 1
+    holidays_count = term_config.holidays.count()
+    events_count = term_config.events.count()
+
+    current_week = None
+    for week in academic_weeks:
+        if week['start'] <= today <= week['end']:
+            current_week = week
+            break
+
+    weekly_attendance_total = StudentAttendance.objects.filter(
+        class_id__school=school,
+        academic_year=selected_academic_year,
+        term=selected_term,
+        date__lte=today
+    ).count()
+
+    present_today = StudentAttendance.objects.filter(
+        class_id__school=school,
+        academic_year=selected_academic_year,
+        term=selected_term,
+        date=today,
+        was_present=True
+    ).count()
+    absent_today = StudentAttendance.objects.filter(
+        class_id__school=school,
+        academic_year=selected_academic_year,
+        term=selected_term,
+        date=today,
+        was_present=False
+    ).count()
+
+    total_teacher_attendance = TeacherAttendance.objects.filter(
+        teacher__school=school,
+        academic_year=selected_academic_year,
+        term=selected_term
+    ).count()
+    clock_in_count = TeacherAttendance.objects.filter(
+        teacher__school=school,
+        academic_year=selected_academic_year,
+        term=selected_term,
+        check_in_time__isnull=False
+    ).count()
+    clock_in_rate = round((clock_in_count / total_teacher_attendance) * 100, 1) if total_teacher_attendance else 0
+    punctuality_count = TeacherAttendance.objects.filter(
+        teacher__school=school,
+        academic_year=selected_academic_year,
+        term=selected_term,
+        was_present=True,
+        is_late=False
+    ).count()
+    punctuality_rate = round((punctuality_count / total_teacher_attendance) * 100, 1) if total_teacher_attendance else 0
+
+    attendance_cards = {
+        'total_days': total_days,
+        'holidays': holidays_count,
+        'events': events_count,
+        'weekly_attendance_total': weekly_attendance_total,
+        'present_today': present_today,
+        'absent_today': absent_today,
+        'clock_in_rate': clock_in_rate,
+        'punctuality_rate': punctuality_rate,
+    }
+
+    # --- Teacher Attendance Rate ---
+    teacher_present = TeacherAttendance.objects.filter(
+        teacher__school=school,
+        academic_year=selected_academic_year,
+        term=selected_term,
+        was_present=True
+    ).count()
+    teacher_absent = TeacherAttendance.objects.filter(
+        teacher__school=school,
+        academic_year=selected_academic_year,
+        term=selected_term,
+        was_present=False
+    ).count()
+    teacher_total = teacher_present + teacher_absent
+    teacher_attendance_rate = {
+        'present_pct': round((teacher_present / teacher_total) * 100, 1) if teacher_total else 0,
+        'absent_pct': round((teacher_absent / teacher_total) * 100, 1) if teacher_total else 0,
+    }
+
+    # --- Student Attendance Rate ---
+    total_student_present = StudentAttendance.objects.filter(
+        class_id__school=school,
+        academic_year=selected_academic_year,
+        term=selected_term,
+        was_present=True
+    ).count()
+    total_student_absent = StudentAttendance.objects.filter(
+        class_id__school=school,
+        academic_year=selected_academic_year,
+        term=selected_term,
+        was_present=False
+    ).count()
+    total_student = total_student_present + total_student_absent
+    student_regularity = round((total_student_present / total_student) * 100, 1) if total_student else 0
+
+    total_present = teacher_present + total_student_present
+    total_absent = teacher_absent + total_student_absent
+    total_records = total_present + total_absent
+    school_attendance_rate = round((total_present / total_records) * 100, 1) if total_records else 0
+
+    # --- Terminal Teacher Attendance ---
+    terminal_teacher_attendance = []
+    for entry in teacher_attendance_counts:
+        full_name = f"{entry['teacher__user__first_name']} {entry['teacher__user__last_name']}"
+        total_days_for_teacher = entry['present_days'] + entry['absent_days']
+        rate = round((entry['present_days'] / total_days_for_teacher) * 100, 1) if total_days_for_teacher else 0
+        if rate >= 95:
+            status = "Excellent"
+        elif rate >= 90:
+            status = "Very Good"
+        elif rate >= 85:
+            status = "Good"
+        elif rate >= 75:
+            status = "Satisfactory"
+        else:
+            status = "Bad"
+        terminal_teacher_attendance.append({
+            'name': full_name,
+            'present_days': entry['present_days'],
+            'absent_days': entry['absent_days'],
+            'attendance_rate': rate,
+            'status': status
+        })
+
+    # --- Student Attendance Chart ---
+    student_attendance_chart = []
+    for c in ClassGroup.objects.filter(school=school):
+        present_count = StudentAttendance.objects.filter(
+            class_id=c,
+            academic_year=selected_academic_year,
+            term=selected_term,
+            was_present=True
+        ).count()
+        absent_count = StudentAttendance.objects.filter(
+            class_id=c,
+            academic_year=selected_academic_year,
+            term=selected_term,
+            was_present=False
+        ).count()
+        student_attendance_chart.append({
+            "class": c.name,
+            "present": present_count,
+            "absent": absent_count
+        })
+
+    # --- Weekly Attendance Table ---
+    weekly_attendance_table = []
+    classes = list(ClassGroup.objects.filter(school=school))
+    for week in academic_weeks:
+        if week['start'] <= today:
+            row = {"week": f"Week {week['number']}"}
+            for c in classes:
+                week_end = min(week['end'], today)
+                week_present = StudentAttendance.objects.filter(
+                    class_id=c,
+                    academic_year=selected_academic_year,
+                    term=selected_term,
+                    date__range=(week['start'], week_end),
+                    was_present=True
+                ).count()
+                week_absent = StudentAttendance.objects.filter(
+                    class_id=c,
+                    academic_year=selected_academic_year,
+                    term=selected_term,
+                    date__range=(week['start'], week_end),
+                    was_present=False
+                ).count()
+                total = week_present + week_absent
+                row[c.name] = round((week_present / total) * 100, 1) if total else 0
+            weekly_attendance_table.append(row)
+
+    # --- Teacher Punctuality Chart ---
+    teacher_punctuality_chart = []
+    today_date = localdate()
+    buckets = [
+        ("6:00-7:00", time(6, 0), time(7, 0)),
+        ("7:01-7:30", time(7, 1), time(7, 30)),
+        ("7:31-8:00", time(7, 31), time(8, 0)),
+        ("8:01-9:00", time(8, 1), time(9, 0)),
+        ("9:01-15:00", time(9, 1), time(15, 0)),
+    ]
+    for label, start_time, end_time in buckets:
+        start_dt = datetime.combine(today_date, start_time)
+        end_dt = datetime.combine(today_date, end_time)
+
+        male_total = TeacherAttendance.objects.filter(
+            teacher__school=school,
+            academic_year=selected_academic_year,
+            term=selected_term,
+            teacher__user__sex="male"
+        ).count()
+        female_total = TeacherAttendance.objects.filter(
+            teacher__school=school,
+            academic_year=selected_academic_year,
+            term=selected_term,
+            teacher__user__sex="female"
+        ).count()
+
+        male_in_bucket = TeacherAttendance.objects.filter(
+            teacher__school=school,
+            academic_year=selected_academic_year,
+            term=selected_term,
+            teacher__user__sex="male",
+            check_in_time__gte=start_dt,
+            check_in_time__lt=end_dt
+        ).count()
+        female_in_bucket = TeacherAttendance.objects.filter(
+            teacher__school=school,
+            academic_year=selected_academic_year,
+            term=selected_term,
+            teacher__user__sex="female",
+            check_in_time__gte=start_dt,
+            check_in_time__lt=end_dt
+        ).count()
+
+        teacher_punctuality_chart.append({
+            "bucket": label,
+            "male_pct": round((male_in_bucket / male_total) * 100, 1) if male_total else 0,
+            "female_pct": round((female_in_bucket / female_total) * 100, 1) if female_total else 0,
+        })
+
+    # --- Recent Absences ---
+    recent_absences = (
+        StudentAttendance.objects.filter(
+            class_id__school=school,
+            academic_year=selected_academic_year,
+            term=selected_term,
+            was_present=False
+        )
+        .values("student__first_name", "student__last_name", "class_id__name")
+        .annotate(absent_count=Count("id"))
+        .order_by("-absent_count", "student__first_name")[:10]
+    )
+
+    # --- Next Event & Holiday ---
+    next_event = term_config.events.filter(date__gte=today).order_by("date").first()
+    next_holiday = term_config.holidays.filter(date__gte=today).order_by("date").first()
+
+    # --- Pending Approvals ---
+    pending_approvals = TeacherAttendance.objects.filter(
+        teacher__school=school,
+        academic_year=selected_academic_year,
+        term=selected_term,
+        confirmed_by_headteacher=None
+    ).count()
+
+    # --- Context ---
+    context = {
+        'academic_years': available_years,
+        'terms': available_terms,
+        'selected_academic_year': selected_academic_year,
+        'selected_term': selected_term,
+        'academic_weeks': academic_weeks,
+        'teacher_attendance_counts': teacher_attendance_counts,
+        'donut_data': donut_data,
+        'attendance_cards': attendance_cards,
+        'teacher_attendance_rate': teacher_attendance_rate,
+        'student_regularity': student_regularity,
+        'school_attendance_rate': school_attendance_rate,
+        'terminal_teacher_attendance': terminal_teacher_attendance,
+        'student_attendance_chart': student_attendance_chart,
+        'weekly_attendance_table': weekly_attendance_table,
+        'teacher_punctuality_chart': teacher_punctuality_chart,
+        'recent_absences': recent_absences,
+        'next_event': next_event,
+        'next_holiday': next_holiday,
+        'pending_approvals': pending_approvals,
+        'term_config': term_config,
+    }
+
+    if request.GET.get('format') == 'json':
+        json_data = {
+            **context,
+            'recent_absences': list(recent_absences),
+            'teacher_attendance_counts': list(teacher_attendance_counts),
+            'academic_weeks': [{
+                'number': week['number'],
+                'start': week['start'].isoformat(),
+                'end': week['end'].isoformat(),
+                'label': week['label']
+            } for week in academic_weeks],
+            'next_event': {
+                'name': next_event.description if next_event else '',
+                'date': next_event.date.isoformat() if next_event else '',
+                'description': next_event.description if next_event else ''
+            },
+            'next_holiday': {
+                'name': next_holiday.name if next_holiday else '',
+                'date': next_holiday.date.isoformat() if next_holiday else '',
+                'description': next_holiday.description if next_holiday else ''
+            }
+        }
+        return JsonResponse(json_data)
+
+    return render(request, 'school/attendance_dashboard.html', context)
+
+
+
+@login_required
+def term_config_view(request):
+    user = request.user
+
+    if not hasattr(user, "school"):
+        return redirect("homepage")
+    school = user.school
+
+    # Get available academic years and terms
+    filter_options = json.loads(get_available_terms(request).content)
+    available_years = [
+        year["name"] for year in filter_options.get("academic_years", [])
+    ]
+    available_terms = [term["name"] for term in filter_options.get("terms", [])]
+
+    academic_year = request.GET.get("academic_year")
+    selected_academic_year = (
+        academic_year
+        if academic_year in available_years
+        else filter_options.get("selected_academic_year")
+    )
+
+    term = request.GET.get("term")
+    selected_term = (
+        term if term in available_terms else filter_options.get("selected_term", "Term 1")
+    )
+
+    term_config = TermConfig.objects.filter(
+        school=school, academic_year=selected_academic_year, term=selected_term
+    ).first()
+
+    if request.method == "POST":
+        start_date_str = request.POST.get("start_date")
+        end_date_str = request.POST.get("end_date")
+
+        try:
+            start_date = datetime.strptime(start_date_str, "%Y-%m-%d").date()
+            end_date = datetime.strptime(end_date_str, "%Y-%m-%d").date()
+
+            if start_date > end_date:
+                messages.error(request, "Start date must be before end date.")
+            else:
+                if term_config:
+                    term_config.start_date = start_date
+                    term_config.end_date = end_date
+                    term_config.save()
+                    messages.success(request, "Term dates updated successfully.")
+                else:
+                    TermConfig.objects.create(
+                        school=school,
+                        academic_year=selected_academic_year,
+                        term=selected_term,
+                        start_date=start_date,
+                        end_date=end_date,
+                    )
+                    messages.success(request, "Term created successfully.")
+
+                term_config = TermConfig.objects.filter(
+                    school=school,
+                    academic_year=selected_academic_year,
+                    term=selected_term,
+                ).first()
+        except (ValueError, TypeError):
+            messages.error(request, "Invalid date format. Please use YYYY-MM-DD.")
+
+    context = {
+        "academic_years": available_years,
+        "terms": available_terms,
+        "selected_academic_year": selected_academic_year,
+        "selected_term": selected_term,
+        "term_config": term_config,
+    }
+    return render(request, "school/term_config.html", context)
+
+
+@require_POST
+@login_required
+def add_holiday(request, termconfig_id):
+    termconfig = get_object_or_404(TermConfig, id=termconfig_id, school=request.user.school)
+    date = request.POST.get("date")
+    description = request.POST.get("description", "").strip()
+
+    try:
+        holiday = Holiday(termconfig=termconfig, date=date, description=description, is_national=False)
+        holiday.full_clean()
+        holiday.save()
+        return JsonResponse({
+            "status": "ok",
+            "holiday": {
+                "id": holiday.id,
+                "date": holiday.date.isoformat(),
+                "description": holiday.description or "",
+                "is_national": holiday.is_national,
+            }
+        })
+    except (ValidationError, IntegrityError) as e:
+        return JsonResponse({"status": "error", "errors": str(e)}, status=400)
+
+
+@require_POST
+@login_required
+def add_event(request, termconfig_id):
+    termconfig = get_object_or_404(TermConfig, id=termconfig_id, school=request.user.school)
+    date = request.POST.get("date")
+    description = request.POST.get("description", "").strip()
+
+    try:
+        event = Event(termconfig=termconfig, date=date, description=description)
+        event.full_clean()
+        event.save()
+        return JsonResponse({
+            "status": "ok",
+            "event": {
+                "id": event.id,
+                "date": event.date.isoformat(),
+                "description": event.description,
+            }
+        })
+    except (ValidationError, IntegrityError) as e:
+        return JsonResponse({"status": "error", "errors": str(e)}, status=400)
+
+
+@require_POST
+@login_required
+def delete_holiday(request, holiday_id):
+    holiday = get_object_or_404(Holiday, id=holiday_id, termconfig__school=request.user.school)
+
+    if holiday.is_national:
+        return JsonResponse({"status": "error", "errors": "Cannot delete national holiday."}, status=403)
+
+    holiday.delete()
+    return JsonResponse({"status": "ok", "deleted_id": holiday_id})
+
+
+@require_POST
+@login_required
+def delete_event(request, event_id):
+    event = get_object_or_404(Event, id=event_id, termconfig__school=request.user.school)
+    event.delete()
+    return JsonResponse({"status": "ok", "deleted_id": event_id})

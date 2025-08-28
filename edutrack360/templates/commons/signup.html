@@ -1,0 +1,534 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>School Registration</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css">
+    <link rel="icon" type="image/png" href="{% static 'edu favicon.png' %}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
+    <style>
+    /* Teal theme variables */
+    :root{
+      --teal-900: #053a36;
+      --teal-800: #0b6051;
+      --teal-700: #0f7a69;
+      --teal-600: #16998a;
+      --teal-500: #2fd78f;
+      --teal-400: #a6efe1;
+      --bg-1: linear-gradient(180deg, #eaf6f5 0%, #f1fbfb 40%, #dff7f2 100%);
+      --glass: rgba(255,255,255,0.86);
+      --glass-2: rgba(255,255,255,0.6);
+      --card-radius: 18px;
+      --accent-glow: 0 20px 60px rgba(22,153,138,0.12);
+      --shadow-soft: 0 12px 40px rgba(6,44,39,0.06);
+      --max-width: 980px;
+    }
+
+    /* Page background and blob decorations */
+    html,body { height:100%; margin:0; font-family: 'Poppins', 'Segoe UI', sans-serif; -webkit-font-smoothing:antialiased; -moz-osx-font-smoothing:grayscale; background:var(--bg-1); color:var(--teal-900); }
+    .page-wrap { min-height:100vh; display:flex; align-items:center; justify-content:center; padding:40px 20px; position:relative; overflow:hidden; }
+    .layout-max { width:100%; max-width:var(--max-width); margin:auto; position:relative; z-index:2; }
+
+    /* Floating blurred color blobs — subtle motion */
+    .blobs { position: absolute; inset:0; z-index:0; pointer-events:none; }
+    .blob { position:absolute; border-radius:50%; filter: blur(44px); opacity:0.22; transform: translate3d(0,0,0); }
+    .blob.b1{ width:420px; height:420px; left:-90px; top:-40px; background:linear-gradient(135deg,#bff4f2,#9eeadc); }
+    .blob.b2{ width:300px; height:300px; right:-100px; top:40px; background:linear-gradient(135deg,#ffd6a6,#ffd6a6); opacity:0.18; }
+    .blob.b3{ width:260px; height:260px; left:120px; bottom:-80px; background:linear-gradient(135deg,#d9ffe6,#d2b6ff); opacity:0.16; }
+
+    /* Center card */
+    .card-wrap { display:grid; grid-template-columns: 1fr; gap:20px; justify-items:center; align-items:center; }
+    .signup-card {
+      width:100%;
+      max-width:520px;
+      border-radius:var(--card-radius);
+      background: linear-gradient(180deg, rgba(255,255,255,0.86), rgba(255,255,255,0.9));
+      border: 1px solid rgba(255,255,255,0.6);
+      padding:32px;
+      box-shadow: var(--shadow-soft);
+      position:relative;
+      overflow:visible;
+      z-index:3;
+      transition: transform .18s ease, box-shadow .18s ease;
+    }
+    .signup-card:hover { transform: translateY(-6px); box-shadow: var(--accent-glow); }
+
+    /* top accent rim */
+    .signup-card::before {
+      content:"";
+      position:absolute;
+      top:-10px; left:8px; right:8px; height:6px;
+      border-radius:6px;
+      background: linear-gradient(90deg, rgba(47,215,143,0.35), rgba(22,153,138,0.35));
+      filter: blur(6px);
+      opacity:0.95;
+      z-index:0;
+    }
+
+    /* header */
+    .brand {
+      display:flex; align-items:center; margin-bottom:8px; position:relative; z-index:2;
+    }
+    /* Logo image that replaces the .logo div - matches previous size/appearance */
+    .logo-img-small {
+    max-width: 150px;
+    max-height: 70px;
+    display: inline-block;
+    object-fit: contain;        /* keeps logo aspect while filling box */
+    background-color: transparent;
+    -webkit-font-smoothing:antialiased;
+    vertical-align: middle;
+    }
+
+    /* Optional: slightly smaller on small screens to keep the same proportions */
+    @media (max-width: 560px) {
+    .logo-img-small {
+        width: 100px;
+        height: 40px;
+        padding: 4px;
+        border-radius: 9px;
+    }
+    }
+
+    /* If you need to enforce same layout spacing inside .brand */
+    .brand { display:flex; align-items:center; gap:12px; }
+    .brand img.logo-img-small { flex-shrink:0; }
+    /* subtitle / welcome */
+    .welcome { margin:10px 0 20px; color:#265e55; font-weight:600; font-size:14px; }
+
+    /* input group styling */
+    .form-control {
+      border-radius:12px; padding:12px 16px; border:1px solid rgba(6,44,39,0.06);
+      background: linear-gradient(180deg, rgba(255,255,255,0.98), rgba(250,250,250,0.98));
+      transition: box-shadow .12s ease, border-color .12s ease;
+      height:48px;
+    }
+    .form-control:focus {
+      outline:none;
+      border-color: var(--teal-600);
+      box-shadow: 0 6px 22px rgba(47,215,143,0.10);
+    }
+    .input-row { margin-bottom:14px; }
+
+    label.form-label { font-weight:700; font-size:13px; color:#224f49; margin-bottom:6px; }
+
+    /* password show hint */
+    .password-help { font-size:12px; color:#6b7b78; margin-top:6px; display:flex; justify-content:space-between; align-items:center; }
+
+    /* big gradient CTA full width */
+    .btn-cta {
+      height:52px;
+      border-radius:12px;
+      display:inline-flex; align-items:center; justify-content:center; gap:10px;
+      font-weight:800; font-size:15px; border:0; color:white;
+      background: linear-gradient(90deg,var(--teal-600), var(--teal-500));
+      box-shadow: 0 14px 36px rgba(22,153,138,0.14);
+      width:100%;
+      transition: transform .12s ease, box-shadow .12s;
+    }
+    .btn-cta:active { transform:translateY(1px); box-shadow: 0 8px 20px rgba(22,153,138,0.12); }
+    .btn-secondary {
+      height:52px;
+      border-radius:12px;
+      display:inline-flex; align-items:center; justify-content:center; gap:10px;
+      font-weight:700; font-size:15px; border:0;
+      background: rgba(6,44,39,0.06);
+      color: var(--teal-800);
+      transition: transform .12s ease, box-shadow .12s;
+    }
+    .btn-secondary:active { transform:translateY(1px); }
+
+    /* small links */
+    .links { display:flex; justify-content:space-between; align-items:center; margin-top:12px; gap:8px; }
+    .links a { color:var(--teal-700); font-weight:700; text-decoration:none; font-size:13px; }
+    .links a:hover { text-decoration:underline; }
+
+    /* form step indicators */
+    .step-indicators {
+      display: flex;
+      justify-content: space-between;
+      margin: 20px 0 30px;
+      position: relative;
+    }
+    .step-indicators::before {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: rgba(6,44,39,0.1);
+      transform: translateY(-50%);
+      z-index: 1;
+    }
+    .step {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: white;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 14px;
+      color: var(--teal-700);
+      border: 2px solid rgba(6,44,39,0.1);
+      position: relative;
+      z-index: 2;
+    }
+    .step.active {
+      background: var(--teal-600);
+      color: white;
+      border-color: var(--teal-600);
+    }
+    .step.completed {
+      background: var(--teal-400);
+      color: var(--teal-900);
+      border-color: var(--teal-400);
+    }
+    .step-label {
+      position: absolute;
+      top: 100%;
+      left: 50%;
+      transform: translateX(-50%);
+      margin-top: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--teal-700);
+      white-space: nowrap;
+    }
+
+    /* form steps */
+    .form-step {
+      display: none;
+    }
+    .form-step.active {
+      display: block;
+    }
+
+    /* two column layout for name fields */
+    .two-column {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+
+    /* button container */
+    .button-container {
+      display: flex;
+      gap: 12px;
+    }
+    .button-container .btn {
+      flex: 1;
+    }
+
+    /* alert box styling */
+    .alert-box {
+      position: fixed;
+      top: 1rem;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 1050;
+      max-width: 520px;
+      width: calc(100% - 32px);
+      font-size: 0.95rem;
+      text-align: start;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+      padding: 0.75rem 1rem;
+      padding-right: 2.5rem;
+      border-radius:10px;
+      box-shadow: 0 12px 36px rgba(6,44,39,0.08);
+      border-left: 6px solid #fff;
+    }
+    .alert-close { background:none; border:none; color:#fff; font-size:1.25rem; font-weight:700; line-height:1; cursor:pointer; position:absolute; right:12px; top:10px; }
+
+    /* responsive tweaks */
+    @media (max-width: 560px) {
+      .signup-card { padding:18px; max-width: 92vw; }
+      .brand h1 { font-size:18px; }
+      .logo { width:50px; height:50px; }
+      .two-column {
+        grid-template-columns: 1fr;
+      }
+      .button-container {
+        flex-direction: column;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="page-wrap">
+    <div class="blobs" aria-hidden="true">
+      <div class="blob b1"></div>
+      <div class="blob b2"></div>
+      <div class="blob b3"></div>
+    </div>
+
+    <div class="layout-max">
+      <div class="card-wrap">
+
+        <div class="signup-card" role="region" aria-labelledby="signup-title">
+          <div class="brand">
+            <a href="{% url 'homepage' %}">
+                <img src="{% static 'edutrack official green.png' %}" 
+                alt="Edutrack360 Logo" 
+                class="logo-img-small">
+            </a>
+          </div>
+
+          <div class="welcome">Create your school account on Edutrack360</div>
+
+          <!-- Step Indicators -->
+          <div class="step-indicators">
+            <div class="step active" id="step-1">
+              1
+              <span class="step-label">School Info</span>
+            </div>
+            <div class="step" id="step-2">
+              2
+              <span class="step-label">Headteacher</span>
+            </div>
+            <div class="step" id="step-3">
+              3
+              <span class="step-label">Account</span>
+            </div>
+          </div>
+
+          <form method="POST" novalidate id="signup-form">
+            {% csrf_token %}
+
+            <!-- Step 1: School Information -->
+            <div class="form-step active" id="form-step-1">
+              <div class="input-row">
+                <label for="school_code" class="form-label">School Code</label>
+                <input id="school_code" name="school_code" type="text" class="form-control" placeholder="Enter school code" required />
+              </div>
+
+              <div class="input-row">
+                <label for="school_name" class="form-label">School Name</label>
+                <input id="school_name" name="school_name" type="text" class="form-control" placeholder="Enter school name" required />
+              </div>
+
+              <div class="input-row">
+                <label for="circuit" class="form-label">Circuit</label>
+                <input id="circuit" name="circuit" type="text" class="form-control" placeholder="Enter circuit" required />
+              </div>
+
+              <div style="height:18px"></div>
+
+              <button type="button" class="btn-cta next-step" data-step="2">
+                Continue
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+                  <path d="M5 12h14M12 5l7 7-7 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </button>
+            </div>
+
+            <!-- Step 2: Headteacher Information -->
+            <div class="form-step" id="form-step-2">
+              <div class="input-row">
+                <label for="staff_id" class="form-label">Staff ID</label>
+                <input id="staff_id" name="staff_id" type="text" class="form-control" placeholder="Enter staff ID" required />
+              </div>
+
+              <div class="input-row">
+                <label for="license_number" class="form-label">License Number</label>
+                <input id="license_number" name="license_number" type="text" class="form-control" placeholder="Enter license number" required />
+              </div>
+
+              <div class="two-column">
+                <div class="input-row">
+                  <label for="first_name" class="form-label">First Name</label>
+                  <input id="first_name" name="first_name" type="text" class="form-control" placeholder="First name" required />
+                </div>
+
+                <div class="input-row">
+                  <label for="last_name" class="form-label">Last Name</label>
+                  <input id="last_name" name="last_name" type="text" class="form-control" placeholder="Last name" required />
+                </div>
+              </div>
+
+              <div class="input-row">
+                <label for="email" class="form-label">Email</label>
+                <input id="email" name="email" type="email" class="form-control" placeholder="Enter email address" required />
+              </div>
+
+              <div class="input-row">
+                <label for="phone_number" class="form-label">Phone Number</label>
+                <input id="phone_number" name="phone_number" type="tel" class="form-control" placeholder="Enter phone number" required />
+              </div>
+
+              <div style="height:18px"></div>
+
+              <div class="button-container">
+                <button type="button" class="btn btn-secondary prev-step" data-step="1">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+                    <path d="M19 12H5M12 19l-7-7 7-7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                  Back
+                </button>
+                <button type="button" class="btn-cta next-step" data-step="3">
+                  Continue
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+                    <path d="M5 12h14M12 5l7 7-7 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            <!-- Step 3: Account Creation -->
+            <div class="form-step" id="form-step-3">
+              <div class="input-row">
+                <label for="password" class="form-label">Password</label>
+                <input id="password" name="password" type="password" class="form-control" placeholder="Create password" required />
+              </div>
+
+              <div class="input-row">
+                <label for="confirm_password" class="form-label">Confirm Password</label>
+                <input id="confirm_password" name="confirm_password" type="password" class="form-control" placeholder="Confirm password" required />
+              </div>
+
+              <div class="input-row">
+                <label for="role" class="form-label">Role</label>
+                <select id="role" name="role" class="form-control" required>
+                  <option value="" disabled selected>Select your role</option>
+                  <option value="headteacher">Headteacher</option>
+                  <option value="admin">School Administrator</option>
+                  <option value="other">Other</option>
+                </select>
+              </div>
+
+              <div class="password-help">
+                <div>Use 8+ characters with a mix of letters, numbers & symbols</div>
+              </div>
+
+              <div style="height:18px"></div>
+
+              <div class="button-container">
+                <button type="button" class="btn btn-secondary prev-step" data-step="2">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+                    <path d="M19 12H5M12 19l-7-7 7-7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                  Back
+                </button>
+                <button type="submit" class="btn-cta" aria-label="Create Edutrack360 account">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+                    <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+                    <circle cx="8.5" cy="7" r="4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+                    <path d="M20 8v6M23 11h-6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                  Create Account
+                </button>
+              </div>
+            </div>
+          </form>
+
+          <div class="links mt-4">
+            <div></div>
+            <div>Already have an account? <a href="{% url 'login' %}" class="text-decoration-none">Sign in</a></div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    {% if error %}
+    <div class="alert-box text-white bg-danger shadow-sm rounded fade-in" role="alert" aria-live="assertive">
+      <div style="font-weight:700">Error</div>
+      <div style="flex:1;padding-left:12px">{{ error }}</div>
+      <button class="alert-close" aria-label="Close">&times;</button>
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- Bootstrap JS (optional) -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+  {% if error %}
+  <script>
+    // Auto-dismiss after 5 seconds
+    setTimeout(() => {
+      const alertBox = document.querySelector('.alert-box');
+      if (alertBox) alertBox.remove();
+    }, 5000);
+
+    // Close button click handler
+    document.addEventListener('DOMContentLoaded', () => {
+      const closeBtn = document.querySelector('.alert-close');
+      if (closeBtn) {
+        closeBtn.addEventListener('click', () => {
+          const alertBox = closeBtn.closest('.alert-box');
+          if (alertBox) alertBox.remove();
+        });
+      }
+    });
+  </script>
+  {% endif %}
+
+  <script>
+    // Multi-step form functionality
+    document.addEventListener('DOMContentLoaded', function() {
+      const steps = document.querySelectorAll('.form-step');
+      const stepIndicators = document.querySelectorAll('.step');
+      
+      // Next step buttons
+      document.querySelectorAll('.next-step').forEach(button => {
+        button.addEventListener('click', function() {
+          const nextStep = this.getAttribute('data-step');
+          goToStep(nextStep);
+        });
+      });
+      
+      // Previous step buttons
+      document.querySelectorAll('.prev-step').forEach(button => {
+        button.addEventListener('click', function() {
+          const prevStep = this.getAttribute('data-step');
+          goToStep(prevStep);
+        });
+      });
+      
+      function goToStep(stepNumber) {
+        // Hide all steps
+        steps.forEach(step => {
+          step.classList.remove('active');
+        });
+        
+        // Show the selected step
+        document.getElementById(`form-step-${stepNumber}`).classList.add('active');
+        
+        // Update step indicators
+        stepIndicators.forEach((indicator, index) => {
+          indicator.classList.remove('active', 'completed');
+          if (index + 1 < stepNumber) {
+            indicator.classList.add('completed');
+          } else if (index + 1 == stepNumber) {
+            indicator.classList.add('active');
+          }
+        });
+      }
+    });
+
+    // subtle motion for blobs
+    (function(){
+      const blobs = document.querySelectorAll('.blob');
+      if(!blobs.length) return;
+      let t = 0;
+      function tick(){
+        blobs.forEach((b,i) => {
+          const x = Math.sin((Date.now()/3000) + i) * 8;
+          const y = Math.cos((Date.now()/4200) + i) * 6;
+          b.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+        });
+        requestAnimationFrame(tick);
+      }
+      requestAnimationFrame(tick);
+    })();
+  </script>
+</body>
+</html>

@@ -5,419 +5,1043 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Subject Performance Analysis</title>
+    <title>Class Performance Dashboard</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css">
     <link rel="icon" type="image/png" href="{% static 'edu favicon.png' %}">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <link rel="stylesheet" href="{% static 'css/dashboard.css' %}">
     <style>
-        .table-container {
-            max-height: 500px;
-            overflow-x: auto;
-            overflow-y: auto;
-        }
-        thead th {
-            position: sticky;
-            top: 0;
-            background: #fff;
-            z-index: 10;
-        }
-        body {
-            font-family: 'Calibri', sans-serif;
-            margin: 0;
-            background-color: #e0f7fa;
-            padding-top: 50px; /* Ensures content doesn't overlap with navbar */
-        }
+    /* Root & fonts */
+    :root {
+      --color-teal-light: #b2dfdb;
+      --color-teal: #009688;
+      --color-teal-dark: #004d40;
+      --color-teal-lighter: #e0f2f1;
+      --color-primary: var(--color-teal);
+      --color-red-teal: #cc4b37;
+      --color-brown-teal: #7e6251;
+      --color-background: #fafafa;
+      --font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      --radius: 10px;
+      --shadow-light: 0 4px 15px rgba(0, 150, 136, 0.15);
+      --transition: all 0.3s ease;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    
+    h1, h2, h3, h4, h5 {
+      margin-top: 0;
+      color: var(--color-teal-dark);
+    }
+    h1 {
+      font-weight: 900;
+      font-size: 2.4rem;
+      margin-bottom: 8px;
+    }
+    p {
+      margin-top: 0;
+      color: #555;
+    }
+    a {
+      color: var(--color-primary);
+      text-decoration: none;
+    }
+    a:hover {
+      text-decoration: underline;
+    }
 
-        .navbar {
-            background-color: #003a3b;
-            color: white;
-            position: fixed;
-            width: 100%;
-            top: 0;
-            z-index: 1000;
-            padding: 10px 20px;
-        }
+    /* Container */
+    .container {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 20px 24px 60px;
+    }
 
-        .logo-img {
-            max-width: 120px;
-            height: auto;
-        }
+    /* Header */
+    header {
+      margin-bottom: 30px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    header h1 {
+      flex: 1 1 100%;
+      margin-bottom: 12px;
+      color: var(--color-teal-dark);
+      text-align: center;
+      user-select: none;
+    }
+    /* Filters panel */
+    .filters {
+      display: flex;
+      gap: 16px;
+      flex-wrap: nowrap;
+      justify-content: center;
+      margin-bottom: 40px;
+      user-select:none;
+      overflow-x: auto;
+      padding-bottom: 10px;
+    }
+    .filter-group {
+      display: flex;
+      flex-direction: column;
+      min-width: 140px;
+      flex-shrink: 0;
+    }
+    .filter-group label {
+      font-weight: 600;
+      margin-bottom: 6px;
+      color: var(--color-teal-dark);
+      font-size: 0.9rem;
+      white-space: nowrap;
+    }
+    select {
+      padding: 8px 12px;
+      border-radius: var(--radius);
+      border: 2px solid var(--color-teal-light);
+      font-size: 1rem;
+      background: white;
+      box-shadow: var(--shadow-light);
+      transition: var(--transition);
+      min-width: 140px;
+    }
+    select:hover, select:focus {
+      border-color: var(--color-primary);
+      outline: none;
+    }
 
-        .container {
-            margin-left: 100px;
-            margin-top: 20px;
-            padding: 20px;
-        }
+    /* Dashboard grid setup - 2 columns */
+    .dashboard-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      grid-gap: 30px;
+    }
+    @media (max-width: 1024px) {
+      .dashboard-grid {
+        grid-template-columns: 1fr;
+      }
+    }
 
-        @media (max-width: 768px) {
-            .container {
-                margin-left: 60px;
-            }
-        }
+    #middleCards {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 30px;
+      margin-top: 30px;
+    }
+    @media (max-width: 720px) {
+      #middleCards {
+        grid-template-columns: 1fr;
+        margin-top: 24px;
+      }
+    }
 
-        @media (max-width: 480px) {
-            .container {
-                margin-left: 0px;
-            }
-            .logo-img {
-                max-width: 90px;
-                height: auto;
-            }
-        }
+    /* Two cards side by side at bottom */
+    #bottomCards {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 30px;
+      margin-top: 40px;
+    }
+    @media (max-width: 720px){
+      #bottomCards { grid-template-columns: 1fr; margin-top: 24px; }
+    }
 
-        .card {
-            border-radius: 10px;
-            box-shadow: 2px 2px 10px rgba(0, 0, 0, 0.1);
-        }
-        .text-center {
-            color: rgb(1, 107, 107);
-        }
+    /* Cards common style */
+    .card {
+      background: white;
+      border-radius: var(--radius);
+      box-shadow: var(--shadow-light);
+      padding: 24px 24px 30px;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      overflow: hidden;
+      user-select:none;
+    }
 
-        /* Shrink table font and padding on smaller screens */
-        @media (max-width: 480px) {
-            .responsive-shrink-table {
-                font-size: 0.6rem;
-            }
+    .card h2 {
+      font-weight: 700;
+      font-size: 1.4rem;
+      margin-bottom: 16px;
+      color: var(--color-primary);
+    }
 
-            .responsive-shrink-table th,
-            .responsive-shrink-table td {
-                white-space: normal; /* Allow wrapping */
-                word-break: break-word;
-                text-align: center;
-            }
+    /* Chart container */
+    .chart-container {
+      width: 100%;
+      height: 280px;
+      position: relative;
+    }
+    /* Smaller charts for bottom cards */
+    #topPerformersCard .chart-container,
+    #underPerformersCard .chart-container {
+      height: 220px;
+    }
+    /* Hide charts on small devices for summary and attendance except donut */
+    @media (max-width: 720px) {
+      #summaryCard #attendanceVsScoreChart,
+      #attendanceCard #attendanceTrendChart {
+        display: none !important;
+      }
+    }
 
-            .responsive-shrink-table th {
-                font-weight: 600;
-            }
-        }
-    </style>
+    /* Tables */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+    }
+    thead {
+      background: var(--color-teal-light);
+      color: var(--color-teal-dark);
+      user-select:none;
+    }
+    thead tr th {
+      padding: 12px 10px;
+      text-align: left;
+      border-bottom: 2px solid var(--color-primary);
+      position: sticky;
+      top: 0;
+      background: var(--color-teal-light);
+      z-index: 1;
+      white-space: nowrap;
+    }
+    tbody tr {
+      border-bottom: 1px solid #d4d4d4;
+      transition: background-color 0.25s;
+      cursor: default;
+      vertical-align: middle;
+    }
+    tbody tr:hover {
+      background: var(--color-teal-lighter);
+    }
+    tbody tr:nth-child(even) {
+      background: #fcfcfc;
+    }
+    tbody tr td {
+      padding: 10px 10px;
+      color: var(--color-teal-dark);
+      white-space: nowrap;
+    }
+
+    /* Weighted text style for averages and attendance */
+    .weighted {
+      font-weight: 900;
+      color: var(--color-primary);
+      font-size: 1.1rem;
+    }
+
+    /* Animations fade + slide */
+    .fade-slide-in {
+      opacity: 0;
+      transform: translateY(25px);
+      animation-fill-mode: forwards;
+      animation-duration: 0.6s;
+      animation-timing-function: ease-out;
+    }
+    .fade-slide-in.visible {
+      animation-name: fadeSlideIn;
+    }
+    @keyframes fadeSlideIn {
+      from {
+        opacity: 0;
+        transform: translateY(25px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    /* Scrollable horizontally for big tables */
+    .table-wrap {
+      overflow-x: auto;
+      max-width: 100%;
+    }
+
+    /* Chart Legend */
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 24px;
+      margin-top: 12px;
+      font-weight: 700;
+      font-size: 0.9rem;
+      color: var(--color-teal-dark);
+      user-select:none;
+    }
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .legend-swatch {
+      width: 16px;
+      height: 16px;
+      border-radius: 4px;
+    }
+    .legend-teal { background-color: var(--color-primary); }
+    .legend-teal-red { background-color: var(--color-red-teal); }
+    .legend-teal-brown { background-color: var(--color-brown-teal); }
+
+    /* Filters visible and no scroll on small/mobile with same line */
+    @media (max-width: 720px) {
+      .filters {
+        overflow-x: visible;
+        flex-wrap: nowrap;
+        justify-content: center;
+      }
+      .filter-group {
+        min-width: auto;
+        flex-shrink: 1;
+        flex-grow: 1;
+      }
+      select {
+        min-width: auto;
+        width: 100%;
+      }
+    }
+  </style>
 </head>
 <body>
-    <nav class="navbar navbar-expand-lg navbar-dark">
-        <div class="container-fluid d-flex justify-content-between">
-            <a href="{% url 'dashboards:class_teacher_dashboard' %}">
-                <img src="{% static 'edutrack logo official.png' %}" alt="Edutrack360 Logo" class="logo-img">
-            </a>
-        </div>
-    </nav>
-    <div class="container py-5">
+    {% if request.user.teacher_profile.class_teacher_profile_set.exists %}
+    {% include "teacher/partials/sidebar_class_teacher.html" %}
+{% elif request.user.teacher_profile.subject_teacher_profile_set.exists %}
+    {% include "teacher/partials/sidebar_subject_teacher.html" %}
+{% endif %}
 
-        <!-- 🔍 Filters -->
-        <div class="card shadow-sm border-0 mb-4">
-            <div class="card-body">
-                <h3 class="card-title mb-4 text-secondary">Class Performance Analysis</h3>
-                <form method="get" class="row g-3 align-items-end">
-                    <div class="col-md-3">
-                        <label class="form-label fw-semibold">Class</label>
-                        <select name="class_id" class="form-select">
-                            <option value="all" {% if selected_class_id == "all" %}selected{% endif %}>All Classes</option>
-                            {% for cls in assigned_classes %}
-                                <option value="{{ cls.id }}" {% if cls.id|stringformat:"s" == selected_class_id %}selected{% endif %}>{{ cls.name }}</option>
-                            {% endfor %}
-                        </select>
-                    </div>
-                    <div class="col-md-4">
-                        <label class="form-label fw-semibold">Academic Year</label>
-                        <select name="academic_year" class="form-select">
-                            {% for year in academic_years %}
-                                <option value="{{ year }}" {% if year == selected_year %}selected{% endif %}>{{ year }}</option>
-                            {% endfor %}
-                        </select>
-                    </div>
-                    <div class="col-md-3">
-                        <label class="form-label fw-semibold">Term</label>
-                        <select name="term" class="form-select">
-                            {% for term in terms %}
-                                <option value="{{ term }}" {% if term == selected_term %}selected{% endif %}>{{ term }}</option>
-                            {% endfor %}
-                        </select>
-                    </div>
-                    <div class="col-md-2">
-                        <button class="btn btn-outline-primary w-100">
-                            <i class="bi bi-filter">Filter</i>
-                        </button>
-                    </div>
-                </form>
+    <div class="main-content">
 
-            </div>
+        <header>
+        <h1>Class Performance Dashboard</h1>
+        </header>
+
+        <section class="filters" aria-label="Filters to customize report">
+        <div class="filter-group">
+            <label for="academicYear">Academic Year</label>
+            <select id="academicYear" aria-controls="dashboardContent">
+                {% for year in academic_years %}
+                <option value="{{ year }}" {% if year == selected_year %}selected{% endif %}>{{ year }}</option>
+                {% endfor %}
+            </select>
         </div>
-    
-        <!-- 🎓 Student Subject Performance -->
-        <div class="card shadow-sm border-0 mb-5">
-            <div class="card-body">
-                <h5 class="card-title text-secondary">Student Subject Performance</h5>
-                <div class="table-responsive mt-3">
-                    <table class="table table-sm table-striped table-hover align-middle">
-                        <thead class="table-light text-nowrap">
-                            <tr>
-                                <th>Student Name</th>
-                                {% for subject in subjects %}
-                                    <th>{{ subject }}</th>
-                                {% endfor %}
-                                <th>Average</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {% for row in student_rows %}
-                                <tr>
-                                    <td>{{ row.name }}</td>
-                                    {% for subject in subjects %}
-                                        <td>{{ row.marks|get_item:subject|default:"-" }}</td>
-                                    {% endfor %}
-                                    <td class="fw-bold">{{ row.avg|default:"-" }}</td>
-                                </tr>
-                            {% endfor %}
-                            <tr class="table-light fw-bold">
-                                <td>{{ class_average_row.name }}</td>
-                                {% for subject in subjects %}
-                                    <td>{{ class_average_row.marks|get_item:subject|default:"-" }}</td>
-                                {% endfor %}
-                                <td>{{ class_average_row.avg|default:"-" }}</td>
-                            </tr>
-                        </tbody>
-                    </table>
+
+        <div class="filter-group">
+            <label for="term">Term</label>
+            <select id="term" aria-controls="dashboardContent">
+            {% for term in terms %}
+                <option value="{{ term }}" {% if term == selected_term %}selected{% endif %}>{{ term }}</option>
+            {% endfor %}
+            </select>
+        </div>
+
+        <div class="filter-group">
+            <label for="classSelect">Class</label>
+            <select id="classSelect" aria-controls="dashboardContent">
+                <option value="all" {% if selected_class_id == "all" %}selected{% endif %}>All Classes</option>
+                {% for cls in assigned_classes %}
+                <option value="{{ cls.id }}" {% if cls.id|stringformat:"s" == selected_class_id %}selected{% endif %}>{{ cls.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        </section>
+
+        <section id="dashboardContent">
+
+        <div class="dashboard-grid">
+
+            <!-- Summary Overview with weighted values -->
+            <article class="card fade-slide-in" id="summaryCard" aria-label="Summary student performance">
+            <h2>Summary Overview</h2>
+            <p style="font-size: 0.9rem; color: var(--color-brown-teal); margin-bottom: 12px;">This summary aggregates the current selection</p>
+
+            <div style="display:flex; justify-content: space-between; margin-top: 12px; flex-wrap: wrap; gap: 24px;">
+                <div style="flex:1; min-width: 140px; text-align:center;">
+                <div class="stat weighted" id="totalStudents">0</div>
+                <div class="stat-label">Total Students</div>
                 </div>
-            </div>
-        </div>
-
-        <div class="row mb-4">
-            <!-- Doughnut Chart -->
-            <div class="col-md-6 mb-4 mb-md-0">
-                <div class="card shadow-sm border-0 h-100">
-                    <div class="card-body">
-                        <h5 class="card-title text-secondary">Subject Score Distribution</h5>
-                        <canvas id="scorePieChart" height="250"></canvas>
-                    </div>
+                <div style="flex:1; min-width: 140px; text-align:center;">
+                <div class="stat weighted" id="avgAttendance">0%</div>
+                <div class="stat-label">Average Attendance</div>
+                </div>
+                <div style="flex:1; min-width: 140px; text-align:center;">
+                <div class="stat weighted" id="avgScore">0</div>
+                <div class="stat-label">Average Score</div>
+                </div>
+                <div style="flex:1; min-width: 140px; text-align:center;">
+                <div class="stat weighted" id="passRate">0%</div>
+                <div class="stat-label">Pass Rate</div>
                 </div>
             </div>
 
-            <!-- Bar Chart -->
-            <div class="col-md-6">
-                <div class="card shadow-sm border-0 h-100">
-                    <div class="card-body">
-                        <h5 class="card-title text-secondary">Subject Averages</h5>
-                        <canvas id="barChart" height="250"></canvas>
-                    </div>
-                </div>
+            <canvas id="attendanceVsScoreChart" class="chart-container" aria-label="Chart comparing attendance and average scores" style="margin-top: 18px;"></canvas>
+
+            <div style="width: 320px; max-width: 100%; margin: 30px auto 0;">
+              <h2>Score Chart</h2>
+              <p style="font-size: 0.9rem; color: var(--color-brown-teal); margin-bottom: 12px;">This summary of total average scores by students by grade</p>
+              <canvas id="scoresDonutChart" aria-label="Donut chart of scores by score range"></canvas>
             </div>
+            </article>
+
+            <!-- Attendance Breakdown Card -->
+            <article class="card fade-slide-in" id="attendanceCard" aria-label="Attendance analytics">
+            <h2>Attendance Breakdown (Weeks)</h2>
+            <p style="font-size: 0.9rem; color: var(--color-brown-teal); margin-bottom: 12px;">This shows the average student attendance by gender and detailed table below.</p>
+            <canvas id="attendanceTrendChart" class="chart-container" aria-label="Weekly attendance trend chart"></canvas>
+
+            <div class="table-wrap" style="margin-top: 20px;">
+                <table aria-describedby="attendanceTableDesc">
+                <caption id="attendanceTableDesc" class="sr-only">Detailed weekly attendance rates and weighted averages</caption>
+                <thead>
+                    <tr>
+                    <th>Week</th>
+                    <th>Male</th>
+                    <th>Female</th>
+                    <th>Overall</th>
+                    </tr>
+                </thead>
+                <tbody id="attendanceTableBody">
+                    <!-- Rows dynamically populated -->
+                </tbody>
+                </table>
+            </div>
+            </article>
         </div>
 
-        <!-- 📈 Termly Performance Trend -->
-        <div class="card shadow-sm border-0 mb-5">
-            <div class="card-body">
-                <h5 class="card-title text-secondary">Termly Performance Trend</h5>
-                <div class="table-responsive mt-3">
-                    <table class="table table-bordered table-hover text-center">
-                        <thead class="table-light">
-                            <tr>
-                                {% for key in term_trend.keys %}
-                                    <th>{{ key }}</th>
-                                {% endfor %}
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr>
-                                {% for val in term_trend.values %}
-                                    <td>{{ val }}</td>
-                                {% endfor %}
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
-                <h7 class="card-title text-secondary">Termly Performance Chart</h7>
-                <canvas id="termLineChart" height="100"></canvas>
-            </div>
-        </div>
-        {{ term_chart|json_script:"term-chart-data" }}
-    
-        <!-- 📆 Yearly Performance Trend -->
-        <div class="card shadow-sm border-0 mb-5">
-            <div class="card-body">
-                <h5 class="card-title text-secondary">Yearly Performance Trend</h5>
-                <div class="table-responsive mt-3">
-                    <table class="table table-bordered table-hover text-center">
-                        <thead class="table-light">
-                            <tr>
-                                {% for key in academic_trend.keys %}
-                                    <th>{{ key }}</th>
-                                {% endfor %}
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr>
-                                {% for val in academic_trend.values %}
-                                    <td>{{ val }}</td>
-                                {% endfor %}
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
-                <h7 class="card-title text-secondary">Yearly Performance Chart</h7>
-                <canvas id="yearLineChart" height="100"></canvas>
-            </div>
-        </div>
-        {{ year_chart|json_script:"year-chart-data" }}
-    
-        <!-- ⬇️ PDF Download -->
-        <div class="shadow-sm border rounded px-4 py-3 mt-4">
-            <a href="{% url 'teacher:download_class_performance_pdf' %}?class_id={{ selected_class_id }}&academic_year={{ selected_year }}&term={{ selected_term }}"
-            class="btn btn-outline-primary w-100">
-                Download PDF Report
-            </a>
+        <!-- Middle row with Score Distribution and Subject Based Performance side by side -->
+        <div id="middleCards">
+            <!-- Score Distribution Card -->
+            <article class="card fade-slide-in" id="scoresCard" aria-label="Scores distribution and analysis">
+            <h2>Scores Distribution</h2>
+            <canvas id="scoreDistributionChart" class="chart-container" aria-label="Scores distribution bar chart"></canvas>
 
+            <div class="legend" aria-hidden="true" style="margin-top: 14px;">
+                <div class="legend-item"><div class="legend-swatch legend-teal"></div> Male </div>
+                <div class="legend-item"><div class="legend-swatch legend-teal-red"></div> Female </div>
+            </div>
+
+            <div class="table-wrap" style="margin-top: 16px;">
+                <table aria-describedby="scoreTableDesc">
+                <caption id="scoreTableDesc" class="sr-only">Breakdown of students by score ranges and gender</caption>
+                <thead>
+                    <tr>
+                    <th>Score Range</th>
+                    <th>Male</th>
+                    <th>Female</th>
+                    <th>Total</th>
+                    </tr>
+                </thead>
+                <tbody id="scoreTableBody"></tbody>
+                </table>
+            </div>
+            </article>
+
+            <!-- Subject Based Performance Card -->
+            <article class="card fade-slide-in" id="subjectPerformanceCard" aria-label="Subject based performance analysis">
+            <h2>Subject Based Performance</h2>
+            <p style="font-size: 0.9rem; color: var(--color-brown-teal); margin-bottom: 12px;">Stacked bar chart showing average scores by subject split by gender and detailed table below.</p>
+            <canvas id="subjectPerformanceChart" class="chart-container" aria-label="Stacked bar chart of subject performance"></canvas>
+
+            <div class="table-wrap" style="margin-top: 20px;">
+                <table aria-describedby="subjectPerformanceTableDesc">
+                <caption id="subjectPerformanceTableDesc" class="sr-only">Average scores per subject by gender</caption>
+                <thead>
+                    <tr>
+                    <th>Subject</th>
+                    <th>Male</th>
+                    <th>Female</th>
+                    <th>Overall</th>
+                    </tr>
+                </thead>
+                <tbody id="subjectPerformanceTableBody"></tbody>
+                </table>
+            </div>
+            </article>
         </div>
 
+        <!-- Student Ranking Table -->
+        <article class="card fade-slide-in" id="gradingCard" aria-label="Student grading table" style="margin-top: 40px;">
+            <h2>Ranking Table</h2>
+            <div class="table-wrap" style="max-height: 420px; overflow-y: auto;">
+            <table aria-describedby="gradingTableDesc" style="width: 100%;">
+                <caption id="gradingTableDesc" class="sr-only">Ranking table with student names, subject averages, total average and rank</caption>
+                <thead>
+                <tr id="gradingTableHeader">
+                    <th>Name</th>
+                    <!-- Subject headers injected dynamically -->
+                    <!-- Then -->
+                    <th>Total Average</th>
+                    <th>Rank</th>
+                </tr>
+                </thead>
+                <tbody id="gradingTableBody"></tbody>
+            </table>
+            </div>
+        </article>
+
+        <!-- Bottom cards container (Top Performers + Students needing attention) -->
+        <div id="bottomCards">
+            <article class="card fade-slide-in" id="topPerformersCard" aria-label="Top performing students">
+            <h2>Top Performers</h2>
+            <p style="font-size: 0.9rem; color: var(--color-brown-teal); margin-bottom: 12px;">Students with average score above 69% and attendance above 89%</p>
+            <div class="table-wrap" style="max-height: 320px; overflow-y: auto;">
+                <table aria-describedby="topPerformersDesc" style="width: 100%;">
+                <caption id="topPerformersDesc" class="sr-only">List of top 5 students with their scores and attendance</caption>
+                <thead>
+                    <tr>
+                    <th>Rank</th>
+                    <th>Name</th>
+                    <th>Average Score</th>
+                    <th>Attendance</th>
+                    </tr>
+                </thead>
+                <tbody id="topPerformersBody"></tbody>
+                </table>
+            </div>
+            </article>
+
+            <article class="card fade-slide-in" id="underPerformersCard" aria-label="Under performing students needing attention">
+            <h2>Students Needing Attention</h2>
+            <p style="font-size: 0.9rem; color: var(--color-brown-teal); margin-bottom: 12px;">Students with average score below 50% or attendance below 70%</p>
+            <div class="table-wrap" style="max-height: 320px; overflow-y: auto;">
+                <table aria-describedby="underPerformersDesc" style="width: 100%;">
+                <caption id="underPerformersDesc" class="sr-only">List of bottom 5 students with low scores and/or attendance</caption>
+                <thead>
+                    <tr>
+                    <th>Name</th>
+                    <th>Average Score</th>
+                    <th>Attendance</th>
+                    </tr>
+                </thead>
+                <tbody id="underPerformersBody"></tbody>
+                </table>
+            </div>
+            </article>
+        </div>
+
+        </section>
     </div>
-    
-<!-- 🔗 Charts -->
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-
+   {{ ctx|json_script:"init-class-perf" }}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.3.0/dist/chart.umd.min.js"></script>
 <script>
-document.addEventListener("DOMContentLoaded", () => {
-    const termChartData = JSON.parse(document.getElementById("term-chart-data")?.textContent || "null");
-    const yearChartData = JSON.parse(document.getElementById("year-chart-data")?.textContent || "null");
+(() => {
+  // Palette
+  const colors = {
+    teal: '#009688',
+    redTeal: '#cc4b37',
+    brownTeal: '#7e6251'
+  };
 
-    // === Term Line Chart ===
-    const termCtx = document.getElementById('termLineChart')?.getContext('2d');
-    if (termCtx && termChartData?.labels?.length && termChartData?.data?.length) {
-        new Chart(termCtx, {
-            type: 'line',
-            data: {
-                labels: termChartData.labels,
-                datasets: [{
-                    label: 'Class Average',
-                    data: termChartData.data,
-                    borderColor: '#0d6efd',
-                    backgroundColor: 'rgba(13,110,253,0.2)',
-                    tension: 0.3,
-                    fill: true
-                }]
-            },
-            options: {
-                responsive: true,
-                plugins: { legend: { display: false }},
-                scales: {
-                    y: { beginAtZero: true, ticks: { precision: 0 } }
-                }
-            }
-        });
+  // DOM elements (guard existence)
+  const academicYearSelect = document.getElementById('academicYear');
+  const termSelect = document.getElementById('term');
+  const classSelect = document.getElementById('classSelect');
+
+  const totalStudentsElem = document.getElementById('totalStudents');
+  const avgAttendanceElem = document.getElementById('avgAttendance');
+  const avgScoreElem = document.getElementById('avgScore');
+  const passRateElem = document.getElementById('passRate');
+
+  const attendanceTableBody = document.getElementById('attendanceTableBody');
+  const scoreTableBody = document.getElementById('scoreTableBody');
+  const topPerformersBody = document.getElementById('topPerformersBody');
+  const underPerformersBody = document.getElementById('underPerformersBody');
+  const subjectPerformanceTableBody = document.getElementById('subjectPerformanceTableBody');
+  const gradingTableHeader = document.getElementById('gradingTableHeader');
+  const gradingTableBody = document.getElementById('gradingTableBody');
+
+  const attendanceVsScoreCanvas = document.getElementById('attendanceVsScoreChart');
+  const scoresDonutCanvas = document.getElementById('scoresDonutChart');
+  const attendanceTrendCanvas = document.getElementById('attendanceTrendChart');
+  const scoreDistCanvas = document.getElementById('scoreDistributionChart');
+  const subjCanvas = document.getElementById('subjectPerformanceChart');
+
+  // Chart references
+  let attendanceTrendChart;
+  let attendanceVsScoreChart;
+  let scoreDistributionChart;
+  let scoresDonutChart;
+  let subjectPerformanceChart;
+
+  // ---------- Helpers ----------
+  // Numeric normalizer: converts numbers and numeric strings to numbers; treats "-" or non-numeric as 0
+  const num = v => {
+    if (typeof v === 'number' && isFinite(v)) return v;
+    if (typeof v === 'string' && v !== '-' && !isNaN(Number(v))) return Number(v);
+    return 0;
+  };
+
+  // Numeric-or-null: returns number if valid, otherwise null (useful for plotting missing)
+  const numOrNull = v => {
+    if (typeof v === 'number' && isFinite(v)) return v;
+    if (typeof v === 'string' && v !== '-' && !isNaN(Number(v))) return Number(v);
+    return null;
+  };
+
+  // rounding helpers: 1dp and 2dp
+  const to1 = v => { const n = Number(v); return Number.isFinite(n) ? Math.round(n * 10) / 10 : 0; };
+  const to2 = v => { const n = Number(v); return Number.isFinite(n) ? Math.round(n * 100) / 100 : 0; };
+  const f1 = v => (Number.isFinite(Number(v)) ? (to1(v)).toFixed(1) : '0.0');
+  const f2 = v => (Number.isFinite(Number(v)) ? (to2(v)).toFixed(2) : '0.00');
+
+  // Safely extract serialized student info (handles either `student` or `student_obj`)
+  const getStudent = s => {
+    if (!s) return {};
+    if (s.student) return s.student;
+    if (s.student_obj) return s.student_obj; // if backend didn't serialize, we still try
+    return {};
+  };
+
+  const getSex = s => {
+    const st = getStudent(s);
+    const sex = (st && st.sex) || '';
+    return typeof sex === 'string' ? sex.toLowerCase() : '';
+  };
+
+  // Default bucket order (same as backend)
+  const DEFAULT_BUCKET_ORDER = ["90-100","80-89","70-79","60-69","55-59","50-54","45-49","40-44","0-39"];
+
+  // Doughnut palette mapped to bucket order (90-100 -> 0-39)
+  const BUCKET_COLORS = [
+    '#146c43', // 90-100
+    '#28a745', // 80-89
+    '#51cf66', // 70-79
+    '#a9e34b', // 60-69
+    '#ffd43b', // 55-59
+    '#ffa94d', // 50-54
+    '#ff922b', // 45-49
+    '#fa5252', // 40-44
+    '#e03131'  // 0-39
+  ];
+
+  // ---------- Fetch ----------
+  async function fetchData() {
+    // guard selects (if missing, use blank values)
+    const params = new URLSearchParams({
+      academic_year: academicYearSelect ? academicYearSelect.value : '',
+      term: termSelect ? termSelect.value : '',
+      class_id: classSelect ? classSelect.value : ''
+    });
+
+    const response = await fetch(`/teacher/class-performance/api/?${params.toString()}`);
+    if (!response.ok) {
+      console.error("Error fetching data", response.status);
+      return null;
+    }
+    try {
+      return await response.json();
+    } catch (e) {
+      console.error("Invalid JSON from API", e);
+      return null;
+    }
+  }
+
+  // ---------- UI utilities ----------
+  function fillSelectOptions(selectElem, options, selectedValue) {
+    if (!selectElem) return;
+    selectElem.innerHTML = "";
+    options.forEach(opt => {
+      const option = document.createElement('option');
+      if (typeof opt === "string") {
+        option.value = opt;
+        option.textContent = opt;
+      } else {
+        option.value = opt.id !== undefined ? opt.id : opt;
+        option.textContent = opt.name !== undefined ? opt.name : opt;
+      }
+      if (option.value == selectedValue) option.selected = true;
+      selectElem.appendChild(option);
+    });
+  }
+
+  // ---------- Main renderer (fixed decimals) ----------
+  function renderUI(data) {
+    if (!data) return;
+
+    // --- selects ---
+    if (academicYearSelect) fillSelectOptions(academicYearSelect, data.academic_years || [], data.selected_year);
+    if (termSelect) fillSelectOptions(termSelect, data.terms || [], data.selected_term);
+
+    const classesForSelect = (data.assigned_classes && data.assigned_classes.length) ? data.assigned_classes : [{id: "all", name: "All Classes"}];
+    if (classSelect) fillSelectOptions(classSelect, classesForSelect, data.selected_class_id || "all");
+
+    // --- summary cards ---
+    const studentRows = Array.isArray(data.student_rows) ? data.student_rows : [];
+    const totalStudents = studentRows.length;
+    if (totalStudentsElem) totalStudentsElem.textContent = totalStudents;
+
+    // average attendance across students (1 dp)
+    const avgAttendanceValue = totalStudents ? to1(
+      studentRows.reduce((acc, s) => acc + num(s.attendance_avg), 0) / totalStudents
+    ) : 0;
+    if (avgAttendanceElem) avgAttendanceElem.textContent = `${f1(avgAttendanceValue)}%`;
+
+    // average score across students (1 dp)
+    const avgScoreValue = totalStudents ? to1(
+      studentRows.reduce((acc, s) => acc + num(s.avg), 0) / totalStudents
+    ) : 0;
+    if (avgScoreElem) avgScoreElem.textContent = f1(avgScoreValue);
+
+    // --- score_buckets handling (view returns nested by gender) ---
+    const maleBuckets = (data.score_buckets && data.score_buckets.male) ? data.score_buckets.male : {};
+    const femaleBuckets = (data.score_buckets && data.score_buckets.female) ? data.score_buckets.female : {};
+
+    // Determine bucket labels: prefer backend order; fallback to default constant
+    let bucketLabels = [];
+    if (Object.keys(maleBuckets).length) bucketLabels = Object.keys(maleBuckets);
+    else if (Object.keys(femaleBuckets).length) bucketLabels = Object.keys(femaleBuckets);
+    else bucketLabels = DEFAULT_BUCKET_ORDER;
+
+    // Ensure canonical ordering: follow DEFAULT_BUCKET_ORDER but only include labels present
+    bucketLabels = DEFAULT_BUCKET_ORDER.filter(lbl => bucketLabels.indexOf(lbl) !== -1);
+
+    const maleValues = bucketLabels.map(l => Number(maleBuckets[l] || 0));
+    const femaleValues = bucketLabels.map(l => Number(femaleBuckets[l] || 0));
+    const totalPerBucket = bucketLabels.map((_, i) => maleValues[i] + femaleValues[i]);
+    const totalCount = maleValues.reduce((a,b)=>a+b,0) + femaleValues.reduce((a,b)=>a+b,0);
+
+    // pass rate based on bucket ranges >= 50 (format to 2 dp)
+    const passingRanges = ["50-54","55-59","60-69","70-79","80-89","90-100"];
+    const passCount = bucketLabels.reduce((sum, lbl, idx) => passingRanges.includes(lbl) ? sum + maleValues[idx] + femaleValues[idx] : sum, 0);
+    const passRateValue = totalCount ? to2(passCount * 100 / totalCount) : 0;
+    if (passRateElem) passRateElem.textContent = `${f2(passRateValue)}%`;
+
+    // --- Attendance vs Score scatter ---
+    if (attendanceVsScoreChart) {
+      try { attendanceVsScoreChart.destroy(); } catch(e){/*ignore*/ }
+    }
+    if (attendanceVsScoreCanvas) {
+      const ctxAvs = attendanceVsScoreCanvas.getContext('2d');
+      const malePoints = [], femalePoints = [];
+      studentRows.forEach(s => {
+        const avgAttendance = numOrNull(s.attendance_avg);
+        const avgScore = numOrNull(s.avg);
+        if (avgAttendance === null || avgScore === null) return;
+        const sex = getSex(s);
+        // keep numeric values, but round to 1dp for plotting
+        const ax = to1(avgAttendance);
+        const ay = to1(avgScore);
+        if (sex === 'male') malePoints.push({x: ax, y: ay});
+        else femalePoints.push({x: ax, y: ay});
+      });
+
+      attendanceVsScoreChart = new Chart(ctxAvs, {
+        type: 'scatter',
+        data: {
+          datasets: [
+            {label: 'Male', data: malePoints, backgroundColor: colors.teal, pointRadius: 6},
+            {label: 'Female', data: femalePoints, backgroundColor: colors.redTeal, pointRadius: 6}
+          ]
+        },
+        options: {
+          responsive: true,
+          scales: {
+            x: {title: {display:true, text:'Average Attendance (%)'}, min:0, max:110, ticks:{stepSize:10}, grid:{color:'#efefef'}},
+            y: {title: {display:true, text:'Average Score'}, min:0, max:110, ticks:{stepSize:10}, grid:{color:'#efefef'}}
+          },
+          plugins: {
+            legend: {position: 'top'},
+            tooltip: {callbacks: {label(ctx){ return `Attendance: ${ctx.parsed.x.toFixed(1)}%, Score: ${ctx.parsed.y.toFixed(1)}`; }}}
+          },
+          animation: {duration: 800, easing: 'easeOutQuart'}
+        }
+      });
     }
 
-    // === Doughnut Chart (Subject Average Buckets with % Labels) ===
-    const doughnutCtx = document.getElementById('scorePieChart')?.getContext('2d');
-    if (doughnutCtx) {
-        const doughnutData = [
-            {{ bucket_90_100|default:0 }},
-            {{ bucket_80_89|default:0 }},
-            {{ bucket_70_79|default:0 }},
-            {{ bucket_60_69|default:0 }},
-            {{ bucket_55_59|default:0 }},
-            {{ bucket_50_54|default:0 }},
-            {{ bucket_45_49|default:0 }},
-            {{ bucket_40_44|default:0 }},
-            {{ bucket_0_39|default:0 }}
-        ];
-        const doughnutLabels = ['90-100', '80-89', '70-79', '60-69', '55-59', '50-54', '45-49', '40-44', '0-39'];
-        const total = doughnutData.reduce((sum, val) => sum + val, 0);
-
-        new Chart(doughnutCtx, {
-            type: 'doughnut',
-            data: {
-                labels: doughnutLabels,
-                datasets: [{
-                    data: doughnutData,
-                    backgroundColor: [
-                        '#146c43', '#28a745', '#51cf66', '#a9e34b',
-                        '#ffd43b', '#ffa94d', '#ff922b', '#fa5252', '#e03131'
-                    ],
-                    borderWidth: 1
-                }]
-            },
-            options: {
-                plugins: {
-                    legend: { position: 'right' },
-                    tooltip: {
-                        callbacks: {
-                            label: function(context) {
-                                const val = context.parsed;
-                                const percent = total ? ((val / total) * 100).toFixed(1) : 0;
-                                return `${context.label}: ${val} (${percent}%)`;
-                            }
-                        }
-                    }
-                }
-            }
-        });
+    // --- Scores donut (total per bucket) ---
+    if (scoresDonutChart) {
+      try { scoresDonutChart.destroy(); } catch(e){/*ignore*/ }
+    }
+    if (scoresDonutCanvas) {
+      const ctxDonut = scoresDonutCanvas.getContext('2d');
+      scoresDonutChart = new Chart(ctxDonut, {
+        type: 'doughnut',
+        data: {
+          labels: bucketLabels,
+          datasets: [{
+            data: totalPerBucket,
+            // use the exact palette you provided in bucket order (90-100 .. 0-39)
+            backgroundColor: BUCKET_COLORS.slice(0, bucketLabels.length),
+            borderColor: '#fff',
+            borderWidth: 2
+          }]
+        },
+        options: {
+          responsive: true,
+          plugins: {
+            legend: { position: 'right', labels: {boxWidth: 18, padding: 12} },
+            tooltip: { callbacks: { label: ctx => `${ctx.label}: ${ctx.parsed} students` } }
+          },
+          animation: { duration: 900, easing: 'easeOutBounce' }
+        }
+      });
     }
 
-    const barCtx = document.getElementById('barChart')?.getContext('2d');
-    if (barCtx) {
-        const labels = [
-            {% for subject in subjects %}
-                "{{ subject }}",
-            {% endfor %}
-        ];
-        const data = [
-            {% for subject in subjects %}
-                {{ class_average_row.marks|get_item:subject|default:"0" }},
-            {% endfor %}
-        ];
-        new Chart(barCtx, {
-            type: 'bar',
-            data: {
-                labels: labels,
-                datasets: [{
-                    label: 'Subject Average',
-                    data: data,
-                    backgroundColor: '#0d6efd',
-                    borderRadius: 6,
-                    borderSkipped: false
-                }]
-            },
-            options: {
-                indexAxis: 'y',  // 👈 Makes it horizontal
-                responsive: true,
-                scales: {
-                    x: { beginAtZero: true, max: 100, ticks: { precision: 0 } },
-                    y: { ticks: { autoSkip: false } }
-                },
-                plugins: {
-                    legend: { display: false },
-                    tooltip: { enabled: true }
-                }
-            }
-        });
+    // --- Attendance trend chart ---
+    if (attendanceTrendChart) {
+      try { attendanceTrendChart.destroy(); } catch(e){/*ignore*/ }
+    }
+    if (attendanceTrendCanvas) {
+      const ctxAttendance = attendanceTrendCanvas.getContext('2d');
+      const weeks = (data.attendance_by_week || []);
+      const weeksLabels = weeks.map(w => w.week_label);
+      const overallAtt = weeks.map(w => to1(numOrNull(w.overall_attendance) ?? 0));
+      const maleAvgScores = weeks.map(w => to1(numOrNull(w.male_avg_score) ?? 0));
+      const femaleAvgScores = weeks.map(w => to1(numOrNull(w.female_avg_score) ?? 0));
+
+      attendanceTrendChart = new Chart(ctxAttendance, {
+        type: 'line',
+        data: {
+          labels: weeksLabels,
+          datasets: [
+            { label: 'Overall Attendance', data: overallAtt, borderColor: colors.teal, backgroundColor: 'rgba(0,150,136,0.15)', borderWidth: 3, fill: true, tension: 0.25, pointRadius: 6 },
+            { label: 'Male', data: maleAvgScores, borderColor: colors.redTeal, backgroundColor: 'rgba(204,75,55,0.15)', borderWidth: 3, fill: true, tension: 0.25, pointRadius: 5 },
+            { label: 'Female', data: femaleAvgScores, borderColor: colors.brownTeal, backgroundColor: 'rgba(126,98,81,0.15)', borderWidth: 3, fill: true, tension: 0.25, pointRadius: 5 }
+          ]
+        },
+        options: {
+          responsive: true,
+          scales: {
+            y: { min: 0, max: 110, ticks: { stepSize: 10 }, grid: { color: '#efefef' } },
+            x: { grid: { color: '#efefef' } }
+          },
+          plugins: {
+            legend: { position: 'top' },
+            tooltip: { callbacks: { label: ctx => `${ctx.dataset.label}: ${ctx.parsed.y.toFixed(1)}` } }
+          },
+          animation: { duration: 800, easing: 'easeOutQuart' }
+        }
+      });
     }
 
-    // === Year Line Chart ===
-    const yearCtx = document.getElementById('yearLineChart')?.getContext('2d');
-    if (yearCtx && yearChartData?.labels?.length && yearChartData?.data?.length) {
-        new Chart(yearCtx, {
-            type: 'line',
-            data: {
-                labels: yearChartData.labels,
-                datasets: [{
-                    label: 'Class Average',
-                    data: yearChartData.data,
-                    borderColor: '#198754',
-                    backgroundColor: 'rgba(25,135,84,0.2)',
-                    tension: 0.3,
-                    fill: true
-                }]
-            },
-            options: {
-                responsive: true,
-                plugins: { legend: { display: false }},
-                scales: {
-                    y: { beginAtZero: true, ticks: { precision: 0 } }
-                }
-            }
-        });
+    // Attendance table (1 dp)
+    if (attendanceTableBody) {
+      attendanceTableBody.innerHTML = (data.attendance_by_week || []).map((d, idx) => {
+        const male = numOrNull(d.male_avg_score);
+        const female = numOrNull(d.female_avg_score);
+        const overall = numOrNull(d.overall_attendance);
+        return `
+        <tr>
+          <td>${d.week_label || `Wk ${idx+1}`}</td>
+          <td>${f1(male ?? 0)}</td>
+          <td>${f1(female ?? 0)}</td>
+          <td class="weighted">${f1(overall ?? 0)}%</td>
+        </tr>`;
+      }).join('') || `<tr><td colspan="4">No attendance data for this term.</td></tr>`;
     }
-});
+
+    // --- Score distribution chart (bar) using male/female arrays ---
+    if (scoreDistributionChart) {
+      try { scoreDistributionChart.destroy(); } catch(e){/*ignore*/ }
+    }
+    if (scoreDistCanvas) {
+      const ctxScoreDist = scoreDistCanvas.getContext('2d');
+      scoreDistributionChart = new Chart(ctxScoreDist, {
+        type: 'bar',
+        data: {
+          labels: bucketLabels,
+          datasets: [
+            { label:'Male', data: maleValues, backgroundColor: colors.teal },
+            { label:'Female', data: femaleValues, backgroundColor: colors.redTeal }
+          ]
+        },
+        options: {
+          responsive: true,
+          scales: {
+            y: { beginAtZero: true, ticks: { stepSize: 5 }, grid: { color: '#efefef' } },
+            x: { grid: { color: '#efefef' } }
+          },
+          plugins: { legend: { position: 'top' } },
+          animation: { duration: 800, easing: 'easeOutQuart' }
+        }
+      });
+    }
+
+    // Score table (male/female per bucket)
+    if (scoreTableBody) {
+      scoreTableBody.innerHTML = bucketLabels.map((label, idx) => {
+        const m = maleValues[idx] || 0;
+        const f = femaleValues[idx] || 0;
+        const total = m + f;
+        return `<tr>
+          <td>${label}</td>
+          <td class="weighted">${m}</td>
+          <td class="weighted">${f}</td>
+          <td>${total}</td>
+        </tr>`;
+      }).join('') || `<tr><td colspan="4">No score distribution data.</td></tr>`;
+    }
+
+    // --- Subject performance chart & table ---
+    if (subjectPerformanceChart) {
+      try { subjectPerformanceChart.destroy(); } catch(e){/*ignore*/ }
+    }
+    const subjects = Array.isArray(data.subjects) ? data.subjects : [];
+
+    // Compute averages per subject split by gender (male/female = 1dp, overall = 2dp)
+    const subjAverages = subjects.map(subject => {
+      let maleVals = 0, maleCount = 0, femaleVals = 0, femaleCount = 0;
+      studentRows.forEach(s => {
+        const raw = s.marks ? s.marks[subject] : undefined;
+        const mval = numOrNull(raw);
+        if (mval !== null) {
+          if (getSex(s) === 'male') { maleVals += mval; maleCount++; }
+          else { femaleVals += mval; femaleCount++; }
+        }
+      });
+      const maleAvg = maleCount ? to1(maleVals / maleCount) : 0;
+      const femaleAvg = femaleCount ? to1(femaleVals / femaleCount) : 0;
+      const overallAvg = (maleCount + femaleCount) ? to2((maleVals + femaleVals) / (maleCount + femaleCount)) : 0;
+      return { subject, maleAvg, femaleAvg, overallAvg };
+    });
+
+    if (subjCanvas) {
+      const ctxSubject = subjCanvas.getContext('2d');
+      subjectPerformanceChart = new Chart(ctxSubject, {
+        type: 'bar',
+        data: {
+          labels: subjAverages.map(s => s.subject),
+          datasets: [
+            { label: 'Male', data: subjAverages.map(s => s.maleAvg), backgroundColor: colors.teal },
+            { label: 'Female', data: subjAverages.map(s => s.femaleAvg), backgroundColor: colors.redTeal }
+          ]
+        },
+        options: {
+          responsive: true,
+          scales: {
+            x: { stacked: true, grid: { color: '#efefef' } },
+            y: { beginAtZero: true, max: 100, stacked: true, ticks: { stepSize: 10 }, grid: { color: '#efefef' } }
+          },
+          plugins: {
+            legend: { position: 'top' },
+            tooltip: { callbacks: { label: ctx => `${ctx.dataset.label}: ${ctx.parsed.y.toFixed(1)}` } }
+          },
+          animation: { duration: 800, easing: 'easeOutQuart' }
+        }
+      });
+    }
+
+    if (subjectPerformanceTableBody) {
+      subjectPerformanceTableBody.innerHTML = subjAverages.map(s => `
+        <tr>
+          <td>${s.subject}</td>
+          <td>${f1(s.maleAvg)}</td>
+          <td>${f1(s.femaleAvg)}</td>
+          <td class="weighted">${f2(s.overallAvg)}</td>
+        </tr>
+      `).join('') || `<tr><td colspan="4">No subject performance data.</td></tr>`;
+    }
+
+    // --- Grading table header ---
+    if (gradingTableHeader) {
+      gradingTableHeader.innerHTML = `<th>Name</th>` + subjects.map(s => `<th>${s}</th>`).join('') + `<th class="weighted">Total Average</th><th>Rank</th>`;
+    }
+
+    // --- Student grading table and ranking ---
+    const studentsWithAvg = studentRows.map(s => {
+      const scores = subjects.length ? subjects.map(sub => {
+        const raw = (s.marks && s.marks[sub] !== undefined) ? s.marks[sub] : '-';
+        return num(raw); // missing becomes 0
+      }) : [0];
+      const totalAvg = subjects.length ? to2(scores.reduce((a,b) => a + b, 0) / subjects.length) : 0; // 2dp
+      return {...s, totalAvg};
+    });
+
+    // sort by totalAvg desc (numeric)
+    studentsWithAvg.sort((a,b) => b.totalAvg - a.totalAvg);
+
+    // ranking with ties
+    let lastRank = 1, lastAvg = null, count = 0;
+    studentsWithAvg.forEach((s) => {
+      count++;
+      if (s.totalAvg !== lastAvg) {
+        lastRank = count;
+        lastAvg = s.totalAvg;
+      }
+      s.rank = ordinal_suffix_of(lastRank);
+    });
+
+    if (gradingTableBody) {
+      gradingTableBody.innerHTML = studentsWithAvg.slice(0,50).map(s => `
+        <tr>
+          <td>${s.name}</td>
+          ${subjects.map(sub => {
+            const raw = (s.marks && s.marks[sub] !== undefined) ? s.marks[sub] : '-';
+            const display = (raw === '-' || raw === null) ? 0 : raw;
+            // show subject marks as 1 dp if numeric
+            return `<td>${(Number.isFinite(Number(display)) ? f1(display) : display)}</td>`;
+          }).join('')}
+          <td class="weighted">${f2(s.totalAvg)}</td>
+          <td>${s.rank}</td>
+        </tr>
+      `).join('') || `<tr><td colspan="${Math.max(4, subjects.length+3)}">No student grades available.</td></tr>`;
+    }
+
+    // Top performers table — top 5, display avg & attendance as 1 dp
+    if (topPerformersBody) {
+      topPerformersBody.innerHTML = studentsWithAvg.slice(0,5).map((s,i) => {
+        const avgForDisplay = (s.avg !== undefined && s.avg !== null) ? f1(s.avg) : f1(s.totalAvg);
+        const attForDisplay = (s.attendance_avg !== undefined && s.attendance_avg !== null) ? f1(s.attendance_avg) : '0.0';
+        return `
+        <tr>
+          <td>${i+1}</td>
+          <td>${s.name}</td>
+          <td class="weighted">${avgForDisplay}</td>
+          <td>${attForDisplay}%</td>
+        </tr>`;
+      }).join('') || `<tr><td colspan="4">No top performers.</td></tr>`;
+    }
+
+    // Underperformers (criteria: totalAvg < 50 OR attendance_avg < 70) — show 1 dp for averages
+    if (underPerformersBody) {
+      const underperformers = studentsWithAvg.filter(s => s.totalAvg < 50 || (num(s.attendance_avg) < 70));
+      underPerformersBody.innerHTML = underperformers.slice(0,5).map(s => `
+        <tr>
+          <td>${s.name}</td>
+          <td class="weighted">${f1(s.totalAvg)}</td>
+          <td>${(s.attendance_avg !== undefined && s.attendance_avg !== null) ? f1(s.attendance_avg) : '0.0'}%</td>
+        </tr>
+      `).join('') || `<tr><td colspan="3">No underperformers.</td></tr>`;
+    }
+  } // end renderUI
+
+  function ordinal_suffix_of(i) {
+    var j = i % 10, k = i % 100;
+    if (j === 1 && k !== 11) return i + "st";
+    if (j === 2 && k !== 12) return i + "nd";
+    if (j === 3 && k !== 13) return i + "rd";
+    return i + "th";
+  }
+
+  // ---------- Event handlers ----------
+  function onFilterChange() {
+    fetchData().then(data => {
+      if (!data) return;
+      renderUI(data);
+    }).catch(err => console.error('Fetch/render error', err));
+  }
+
+  if (academicYearSelect) academicYearSelect.addEventListener('change', onFilterChange);
+  if (termSelect) termSelect.addEventListener('change', onFilterChange);
+  if (classSelect) classSelect.addEventListener('change', onFilterChange);
+
+  // Initial load
+  onFilterChange();
+
+  // Animate cards on scroll (unchanged)
+  const fadeElements = document.querySelectorAll('.fade-slide-in');
+  const io = new IntersectionObserver(entries => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        entry.target.classList.add('visible');
+        io.unobserve(entry.target);
+      }
+    });
+  }, { threshold: 0.1 });
+  fadeElements.forEach(e => io.observe(e));
+})();
 </script>
-
-
 </body>
 </html>

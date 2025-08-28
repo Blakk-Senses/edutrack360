@@ -6,7 +6,7 @@ from django.core.exceptions import ValidationError
 from django.contrib.auth.forms import PasswordResetForm
 from core.models import (
     Circuit, School, Subject, ClassGroup, Result, Teacher, 
-    Notification, School, Circuit, Department, District,
+    Notification, School, Circuit, Department, District,Student
 
 )
 from django.contrib.auth.forms import UserCreationForm
@@ -67,10 +67,10 @@ class AddSchoolForm(forms.ModelForm):
 
 class ResultUploadForm(forms.Form):
     class_group = forms.ModelChoiceField(queryset=ClassGroup.objects.all())
-    subject = forms.ModelChoiceField(queryset=Subject.objects.none())  # Initially empty
-    student_name = forms.CharField(max_length=255)
+    subject = forms.ModelChoiceField(queryset=Subject.objects.none())
+    student = forms.ModelChoiceField(queryset=Student.objects.all())  # <- change here
 
-    # Assessment breakdown fields
+    # Assessment fields
     cat1 = forms.DecimalField(max_digits=5, decimal_places=2, min_value=0, max_value=30)
     project_work = forms.DecimalField(max_digits=5, decimal_places=2, min_value=0, max_value=20)
     cat2 = forms.DecimalField(max_digits=5, decimal_places=2, min_value=0, max_value=30)
@@ -91,6 +91,7 @@ class ResultUploadForm(forms.Form):
                 self.fields["subject"].queryset = Subject.objects.none()
         else:
             self.fields["subject"].queryset = Subject.objects.none()
+
 
 class TeacherRegistrationForm(UserCreationForm):
     staff_id = forms.IntegerField()

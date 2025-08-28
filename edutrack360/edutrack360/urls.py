@@ -18,9 +18,15 @@ from django.contrib import admin
 from django.urls import path, include
 from django.conf import settings
 from django.conf.urls.static import static
+from django.urls import reverse_lazy
 from core.views.view_common import (
     homepage, unified_login, logout_view, 
-    admin_login, healthz
+    admin_login, healthz, signup_view, 
+    CustomPasswordResetView,
+    CustomPasswordResetDoneView,
+    CustomPasswordResetConfirmView,
+    CustomPasswordResetCompleteView,
+    
 )
 from django.contrib.auth import views as auth_views
 
@@ -31,6 +37,7 @@ urlpatterns = [
 
     path('login/user/', unified_login, name='login'),
     path('logout/', logout_view, name='logout'),
+    path('signup/', signup_view, name='signup'),
     path('healthz/', healthz, name='healthz'),
 
 
@@ -44,11 +51,33 @@ urlpatterns = [
     path('teacher/', include('core.urls.teacher', namespace='teacher')),
 
     # --- PASSWORD MANAGEMENT ---
-    path('password_reset/', auth_views.PasswordResetView.as_view(template_name='commons/password_reset.html'), name='password_reset'),
-    path('password_reset_done/', auth_views.PasswordResetDoneView.as_view(template_name='commons/password_reset_done.html'), name='password_reset_done'),
-    path('password_reset_confirm/<uidb64>/<token>/', auth_views.PasswordResetConfirmView.as_view(template_name='commons/password_reset_confirm.html'), name='password_reset_confirm'),
-    path('password_reset_complete/', auth_views.PasswordResetCompleteView.as_view(template_name='commons/password_reset_complete.html'), name='password_reset_complete'),
-    
+    # Request password reset (enter email)
+    path(
+        'password-reset/',
+        CustomPasswordResetView.as_view(),
+        name='password_reset'
+    ),
+
+    # Password reset email sent confirmation
+    path(
+        'password-reset-done/',
+        CustomPasswordResetDoneView.as_view(),
+        name='password_reset_done'
+    ),
+
+    # Password reset form (from email link)
+    path(
+        'password-reset-confirm/<uidb64>/<token>/',
+        CustomPasswordResetConfirmView.as_view(),
+        name='password_reset_confirm'
+    ),
+
+    # Password reset complete (success page)
+    path(
+        'password-reset-complete/',
+        CustomPasswordResetCompleteView.as_view(),
+        name='password_reset_complete'
+    ),
 ]
 
 

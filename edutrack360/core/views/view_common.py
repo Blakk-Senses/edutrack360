@@ -22,6 +22,10 @@ User = get_user_model()
 def homepage(request):
     return render(request, 'commons/homepage.html')
 
+
+def signup_view(request):
+    return render(request, 'commons/signup.html')
+
 #----------------- LOGIN ------------------
 
 def admin_login(request):
@@ -112,7 +116,7 @@ def logout_view(request):
 class CustomPasswordResetView(PasswordResetView):
     template_name = 'commons/password_reset.html'
     email_template_name = 'commons/password_reset_email.html'
-    subject_template_name = 'password_reset_subject.txt'
+    subject_template_name = 'commons/password_reset_subject.txt'
     success_url = reverse_lazy('password_reset_done')
     form_class = CustomPasswordResetForm
 

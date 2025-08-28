@@ -1,0 +1,54 @@
+{% load static %}
+
+{% with current_url=request.resolver_match.url_name %}
+    <div class="sidebar">
+        <div class="sidebar-logo">
+            <a href="{% url 'dashboards:headteacher_dashboard' %}">
+                <img src="{% static 'edutrack official green.png' %}" alt="Edutrack360 Logo" class="logo-img-small">
+            </a>
+        </div>
+
+        <a href="{% url 'school:teacher_management' %}" 
+        class="{% if current_url == 'teacher_management' %}active{% endif %}">
+            <i class="fas fa-chalkboard-teacher"></i>
+            <span>Teacher Management</span>
+        </a>
+
+        <a href="{% url 'school:class_management' %}" 
+        class="{% if current_url == 'class_management' %}active{% endif %}">
+            <i class="fas fa-school"></i>
+            <span>Assign Class</span>
+        </a>
+
+        <a href="{% url 'school:subject_management' %}" 
+        class="{% if current_url == 'subject_management' %}active{% endif %}">
+            <i class="fas fa-folder-open"></i>
+            <span>Assign Subject</span>
+        </a>
+
+        <a href="{% url 'school:school_performance_analysis' %}" 
+        class="{% if current_url == 'school_performance_analysis' %}active{% endif %}">
+            <i class="fas fa-chart-bar"></i>
+            <span>Performance Analysis</span>
+        </a>
+
+        <a href="{% url 'school:headteacher_result_overview' %}" 
+        class="{% if current_url == 'headteacher_result_overview' %}active{% endif %}">
+            <i class="fas fa-file-upload"></i>
+            <span>Submit Results</span>
+        </a>
+
+        <a href="{% url 'school:term_config' %}" 
+        class="{% if current_url == 'term_config' %}active{% endif %}">
+            <i class="fas fa-calendar-check"></i>
+            <span>Term Configuration</span>
+        </a>
+
+        <a href="{% url 'school:attendance_dashboard_view' %}" 
+        class="{% if current_url == 'attendance_dashboard_view' %}active{% endif %}">
+            <i class="fas fa-user-check"></i>
+            <span>Attendance Dashboard</span>
+        </a>
+
+    </div>
+    {% endwith %}

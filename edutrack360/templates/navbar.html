@@ -1,83 +1,233 @@
-{% load static %}
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Upload Results</title>
-</head>
 <body>
-
-    <div id="external-parameter" class="bi-dashboard">
-        <div id="parameter-header">
-            <span class="title">Properties</span>
-            <button class="close-btn">&times;</button>
+    {% if request.user.teacher_profile.class_teacher_profile_set.exists %}
+        {% include "teacher/partials/sidebar_class_teacher.html" %}
+    {% elif request.user.teacher_profile.subject_teacher_profile_set.exists %}
+        {% include "teacher/partials/sidebar_subject_teacher.html" %}
+    {% endif %}
+    <!-- Filter Panel -->
+    <div class="main-content">
+    <div class="filter-panel">
+        <div class="filter-group">
+            <span class="filter-label">Academic Year:</span>
+            <select class="filter-select" id="yearFilter"></select>
         </div>
-        <div id="parameters">
-            <div class="wrap">
-                <div>
-                    Select Embed Mode
-                </div>
-                <div id="embed-mode">
-                </div>
-            </div>
-            <div class="wrap">
-                <div>
-                    Select Dashboard
-                </div>
-                <div id="embed-dashboard">
-                </div>
-            </div>
-            <div class="wrap">
-                <button id="load_dashboard">Load Dashboard</button>
-            </div>
+        <div class="filter-group">
+            <span class="filter-label">Term:</span>
+            <select class="filter-select" id="termFilter"></select>
+        </div>
+        <div class="filter-group">
+            <span class="filter-label">Class:</span>
+            <select class="filter-select" id="classFilter"></select>
         </div>
     </div>
-    <script>
-        $(async function () {
-        async function loadDashboardOrDesigner(dashboardId, mode, version) {
-            const token = await getToken();
-            const dashboard = BoldBI.create({
-                serverUrl: boldBIConfig.serverurl,
-                dashboardId: dashboardId,
-                embedContainerId: "dashboard",
-                mode: mode,
-                width: "100%",
-                disableAutoRecover: true,
-                dashboardSettings: {
-                    beforeDesignerToolbarButtons: removePublishButton
-                },
-                height: `${window.innerHeight}px`,
-                expirationTime: 100000,
-                actionBegin: hidescrollbarOnActionBegin,
-                token: token,
-                customDashboardVersion:version,
-                isPublicDashboard: true,
+
+    <!-- Control Panel -->
+    <div class="control-panel">
+        <div class="student-selector">
+            <label for="studentSelect">Select Student:</label>
+            <select id="studentSelect"></select>
+        </div>
+        <div class="buttons">
+            <button id="downloadBtn" class="button button-primary">
+                <i class="fas fa-download"></i> Download PDF
+            </button>
+        </div>
+    </div>
+
+    <!-- Status Message -->
+    <div id="statusMessage" class="status-message"></div>
+
+    <!-- Report Card -->
+    <div id="reportCard" class="report-card">
+        <!-- Header -->
+        <div class="header">
+            <div class="logo">SCHOOL LOGO</div>
+            <div class="school-info">
+                <div class="school-name">{{ user.school }}</div>
+                <div class="school-motto">"Knowledge, Excellence, Integrity"</div>
+                <div class="report-title">STUDENT TERMLY REPORT</div>
+            </div>
+            <div class="logo">SCHOOL LOGO</div>
+        </div>
+
+        <!-- Academic Info -->
+        <div class="academic-info">
+            <div class="info-line">
+                <div><strong>Academic Year:</strong> <span id="currentYear"></span></div>
+                <div><strong>Term:</strong> <span id="currentTerm"></span></div>
+                <div><strong>Enrollment:</strong> <span id="enrollment"></span></div>
+            </div>
+            <div class="info-line">
+                <div><strong>Term Begin:</strong> <span id="termBegin"></span></div>
+                <div><strong>Vacation Date:</strong> <span id="vacationDate"></span></div>
+                <div><strong>Next Term Begins:</strong> <span id="nextTermBegin"></span></div>
+            </div>
+        </div>
+
+        <!-- Student Info -->
+        <div class="student-info">
+            <div class="info-item"><div class="info-label">Student Name:</div><div class="info-value" id="studentName"></div></div>
+            <div class="info-item"><div class="info-label">Class/Grade:</div><div class="info-value" id="studentClass"></div></div>
+            <div class="info-item"><div class="info-label">Roll Number:</div><div class="info-value" id="rollNumber"></div></div>
+            <div class="info-item"><div class="info-label">Date of Birth:</div><div class="info-value" id="dob"></div></div>
+            <div class="info-item"><div class="info-label">Attendance:</div><div class="info-value" id="attendance"></div></div>
+            <div class="info-item"><div class="info-label">Class Teacher:</div><div class="info-value" id="classTeacher"></div></div>
+        </div>
+
+        <!-- Subjects Table -->
+        <div class="subjects-container">
+            <div class="table-header">
+                <div>Subject</div><div>Class Score</div><div>Exam Score</div><div>Total</div><div>Rank</div><div>Remark</div>
+            </div>
+            <div id="subjectsList"></div>
+        </div>
+
+        <!-- Summary -->
+        <div class="summary">
+            <div class="summary-box">
+                <div class="summary-title">ACADEMIC SUMMARY</div>
+                <div class="summary-item"><span>Total Marks:</span> <span id="totalMarks"></span></div>
+                <div class="summary-item"><span>Percentage:</span> <span id="percentage"></span></div>
+                <div class="summary-item"><span>Class Rank:</span> <span id="classRank"></span></div>
+                <div class="summary-item"><span>Grade Average:</span> <span id="gradeAverage"></span></div>
+            </div>
+            <div class="summary-box">
+                <div class="summary-title">BEHAVIORAL ASSESSMENT</div>
+                <div class="summary-item"><span>Class Participation:</span> <span id="behaviorParticipation"></span></div>
+                <div class="summary-item"><span>Homework Completion:</span> <span id="behaviorHomework"></span></div>
+                <div class="summary-item"><span>Group Collaboration:</span> <span id="behaviorGroup"></span></div>
+                <div class="summary-item"><span>Punctuality:</span> <span id="behaviorPunctuality"></span></div>
+            </div>
+        </div>
+
+        <!-- Teacher Comments -->
+        <div class="teacher-comments">
+            <div class="summary-title">CLASS TEACHER'S COMMENTS</div>
+            <div class="comments-content" id="teacherComments"></div>
+        </div>
+
+        <!-- Signatures -->
+        <div class="signatures">
+            <div class="signature-box"><div class="signature-line"></div><div class="signature-label">Class Teacher</div></div>
+            <div class="signature-box"><div class="signature-line"></div><div class="signature-label">Principal</div></div>
+            <div class="signature-box"><div class="signature-line"></div><div class="signature-label">Parent/Guardian</div></div>
+        </div>
+
+        <!-- Footer -->
+        <div class="footer">
+            <p>Report generated on: <span id="generatedDate"></span></p>
+            <p>© 2025 Greenwood International School | www.greenwood.edu</p>
+        </div>
+    </div>
+</div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const reportCard = document.getElementById('reportCard');
+    const downloadBtn = document.getElementById('downloadBtn');
+    const studentSelect = document.getElementById('studentSelect');
+    const yearFilter = document.getElementById('yearFilter');
+    const termFilter = document.getElementById('termFilter');
+    const classFilter = document.getElementById('classFilter');
+    const statusMessage = document.getElementById('statusMessage');
+    const currentYear = document.getElementById('currentYear');
+    const currentTerm = document.getElementById('currentTerm');
+
+    // Utility to update the report with backend data
+    async function updateReport() {
+        const year = yearFilter.value;
+        const term = termFilter.value;
+        const classId = classFilter.value;
+        const studentId = studentSelect.value;
+
+        if (!studentId || studentId === "none") return;
+
+        // Show loading state
+        statusMessage.textContent = "Loading report data...";
+        statusMessage.style.display = "block";
+
+        try {
+            const params = new URLSearchParams({
+                academic_year: year,
+                term: term,
+                class_id: classId,
+                student: studentId
             });
+            const response = await fetch(`/teacher/generate-student-report/?${params.toString()}`);
+            if (!response.ok) throw new Error("Failed to fetch report data");
+            const html = await response.text();
 
-            window.BIDashboard = dashboard;
-            mode === 'view' ? dashboard.loadDashboard() : dashboard.loadDesigner();
-        }
+            // Replace the report card content with the rendered HTML from the backend
+            const tempDiv = document.createElement('div');
+            tempDiv.innerHTML = html;
+            const newReportCard = tempDiv.querySelector('#reportCard');
+            if (newReportCard) {
+                reportCard.innerHTML = newReportCard.innerHTML;
+            }
 
-        await loadDashboardOrDesigner(boldBIConfig.dashboardArray[0].id, boldBIConfig.dashboardEmbed[0].modes, boldBIConfig.dashboardEmbed[0].version);
-        const dropdown = [
-            { label: "Select Embed Mode", data: boldBIConfig.dashboardEmbed, valueField: 'modes', textField: 'mode', targetId: "#embed-mode" },
-            { label: "Select Dashboard", data: boldBIConfig.dashboardArray, valueField: 'id', textField: 'name', targetId: "#embed-dashboard" }
-        ];
-        for (const data of dropdown) {
-            const dropdown = await createDropdown(data.label, data.data, data.textField, data.valueField);
-            dropdown.appendTo(data.targetId);
+            // Update filters displayed in the header
+            currentYear.textContent = year;
+            currentTerm.textContent = term === '1' ? 'I' : (term === '2' ? 'II' : 'III');
+
+            statusMessage.textContent = `Report loaded successfully for selected student.`;
+            setTimeout(() => { statusMessage.style.display = 'none'; }, 3000);
+
+        } catch (err) {
+            console.error(err);
+            statusMessage.textContent = "Error loading report data. Please try again.";
+            setTimeout(() => { statusMessage.style.display = 'none'; }, 5000);
         }
-        const loadBtn = await createButton();
-        loadBtn.appendTo("#load_dashboard");
-        $('#load_dashboard').click(async function () {
-            await destroyInstance();
-            const dropdownValue = document.getElementById("embed-mode").ej2_instances[0].value;
-            const dashboardId = document.getElementById("embed-dashboard").ej2_instances[0].value;
-            const version =  document.getElementById("embed-dashboard").ej2_instances[0].itemData.version;
-            await loadDashboardOrDesigner(dashboardId, dropdownValue, version);
+    }
+
+    // Set up event listeners
+    yearFilter.addEventListener('change', updateReport);
+    termFilter.addEventListener('change', updateReport);
+    classFilter.addEventListener('change', async () => {
+        // Reload students dropdown for selected class
+        const classId = classFilter.value;
+        const year = yearFilter.value;
+        const studentResponse = await fetch(`/teacher/students/${classId}/?academic_year=${year}`);
+        if (studentResponse.ok) {
+            const data = await studentResponse.json();
+            studentSelect.innerHTML = "";
+            data.students.forEach(s => {
+                const option = document.createElement('option');
+                option.value = s.id;
+                option.textContent = s.name;
+                studentSelect.appendChild(option);
+            });
+        }
+        updateReport();
+    });
+    studentSelect.addEventListener('change', updateReport);
+
+    // PDF download
+    downloadBtn.addEventListener('click', function() {
+        const originalText = downloadBtn.innerHTML;
+        downloadBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Generating PDF...';
+        downloadBtn.disabled = true;
+
+        const opt = {
+            margin: [0.3,0.3,0.3,0.3],
+            filename: 'student_report_card.pdf',
+            image: { type: 'jpeg', quality: 1.0 },
+            html2canvas: { scale: 3, useCORS: true, letterRendering: true },
+            jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait', compress: false }
+        };
+
+        html2pdf().set(opt).from(reportCard).save().then(() => {
+            downloadBtn.innerHTML = originalText;
+            downloadBtn.disabled = false;
+        }).catch(err => {
+            console.error(err);
+            downloadBtn.innerHTML = originalText;
+            downloadBtn.disabled = false;
+            alert('Error generating PDF. Please try again.');
         });
     });
-    </script>
-</body>
-</html>
+
+    // Initial load
+    updateReport();
+});
+</script>
